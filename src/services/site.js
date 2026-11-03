@@ -1,6 +1,6 @@
 import { API_BASE } from './config.js'
 
-async function call(path, options = {}) {
+export async function call(path, options = {}) {
   let res
   try {
     res = await fetch(`${API_BASE}${path}`, {

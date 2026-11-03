@@ -4,6 +4,8 @@
 // UI wording (accessibility labels, validation messages, system states) lives
 // here.
 
+import { tbp } from './tbp'
+
 export const LANGUAGES = [
   { code: 'mr', label: 'मराठी' },
   { code: 'en', label: 'English' },
@@ -187,4 +189,4 @@ const en = {
   },
 }
 
-export const translations = { mr, en }
+export const translations = { mr: { ...mr, tbp: tbp.mr }, en: { ...en, tbp: tbp.en } }

@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, Store } from 'lucide-react'
 import { useAdminAuth } from '../context/AdminAuthContext.jsx'
 import { AdminSpinner } from '../components/layout/AdminLayout.jsx'
+import { homeFor } from '../lib/roles.js'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -16,10 +17,10 @@ export default function AdminLogin() {
   const [error, setError] = useState('')
   const [touched, setTouched] = useState(false)
 
-  const target = location.state?.from && location.state.from !== '/admin/login' ? location.state.from : '/admin/dashboard'
+  const from = location.state?.from && location.state.from !== '/admin/login' ? location.state.from : null
 
   if (checking) return <AdminSpinner />
-  if (user) return <Navigate to={target} replace />
+  if (user) return <Navigate to={from || homeFor(user)} replace />
 
   const emailError = touched && !EMAIL_RE.test(form.email.trim()) ? 'Enter a valid email address' : ''
   const passwordError = touched && !form.password ? 'Password is required' : ''
@@ -31,8 +32,8 @@ export default function AdminLogin() {
     if (!EMAIL_RE.test(form.email.trim()) || !form.password) return
     setLoading(true)
     try {
-      await login(form.email.trim(), form.password)
-      navigate(target, { replace: true })
+      const signedIn = await login(form.email.trim(), form.password)
+      navigate(from || homeFor(signedIn), { replace: true })
     } catch (err) {
       setError(err.message || 'Sign-in failed. Please check your credentials.')
     } finally {
@@ -47,8 +48,8 @@ export default function AdminLogin() {
           <div className="a-login-logo">
             <Store size={24} />
           </div>
-          <h1 className="a-login-heading">AMRUT Peth Direct Market CMS</h1>
-          <p className="a-login-sub">Sign in to manage the Direct Market website</p>
+          <h1 className="a-login-heading">AMRUT Peth Direct Market</h1>
+          <p className="a-login-sub">Sign in to the CMS or the Thet Bajar Peth portal</p>
         </div>
 
         <form className="a-login-body" onSubmit={handleSubmit} noValidate>

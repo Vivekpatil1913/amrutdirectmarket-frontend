@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/layout/Layout'
 import Home from './pages/Home'
+import BookStall from './pages/BookStall'
 import NotFound from './pages/NotFound'
 
 // The CMS admin panel is a separate, lazily loaded bundle under /admin, so
@@ -14,7 +15,7 @@ const LEGACY = [
   ['about', 'about'],
   ['categories', 'about'],
   ['exhibitions/*', 'participate'],
-  ['stall-booking/*', 'register'],
+  ['stall-booking/*', 'events'],
   ['beneficiaries', 'highlights'],
   ['gallery', 'home'],
   ['contact', 'register'],
@@ -33,6 +34,7 @@ export default function App() {
       />
       <Route path="/" element={<Layout />}>
         <Route index element={<Home />} />
+        <Route path="book/:eventId" element={<BookStall />} />
         {LEGACY.map(([path, section]) => (
           <Route key={path} path={path} element={<Navigate to={{ pathname: '/', hash: `#${section}` }} replace />} />
         ))}

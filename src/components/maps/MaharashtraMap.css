@@ -1,0 +1,31 @@
+.mh-map {
+  position: relative;
+  border-radius: var(--radius-lg, 1rem);
+  overflow: hidden;
+  border: 1px solid var(--line, #e6ecf5);
+  background: #efe7dd;
+  isolation: isolate; /* keep Leaflet's z-indexes below the sticky header */
+}
+.mh-map__canvas {
+  height: var(--mh-map-h, 420px);
+  width: 100%;
+}
+@media (max-width: 640px) {
+  .mh-map__canvas {
+    height: min(var(--mh-map-h, 420px), 340px);
+  }
+}
+.mh-map__state {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
+  color: var(--muted, #555);
+  background: hsl(30 40% 94% / 0.85);
+}
+.mh-marker.is-active {
+  cursor: pointer;
+}

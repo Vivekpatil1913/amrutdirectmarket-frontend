@@ -1,9 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api, clearToken, getToken, setToken, UNAUTHORIZED_EVENT } from '../api/client.js'
+import { canRole, isManager, isPortalUser } from '../lib/roles.js'
 
 const AdminAuthContext = createContext(null)
-
-const RANK = { editor: 1, admin: 2, superadmin: 3 }
 
 export function AdminAuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -61,7 +60,9 @@ export function AdminAuthProvider({ children }) {
       login,
       logout,
       updateUser,
-      can: role => Boolean(user) && (RANK[user.role] ?? 0) >= RANK[role],
+      can: role => canRole(user, role),
+      isPortal: isPortalUser(user),
+      isManager: isManager(user),
     }),
     [user, loading, expired, login, logout, updateUser]
   )

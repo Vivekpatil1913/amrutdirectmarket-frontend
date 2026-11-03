@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Eye, EyeOff, Pencil, Plus, RefreshCw, RotateCcw, Search, Trash2 } from 'lucide-react'
 import { api, fieldErrors } from '../api/client.js'
-import { useDebounce, useList, useMutation } from '../hooks/useApi.js'
+import { useDebounce, useList, useMutation, useResource } from '../hooks/useApi.js'
 import { useAdminAuth } from '../context/AdminAuthContext.jsx'
 import { DataTable } from '../components/ui/DataTable.jsx'
 import { ConfirmModal, Modal } from '../components/ui/Modal.jsx'
@@ -10,17 +10,19 @@ import { useToast } from '../components/ui/Toast.jsx'
 import { PageHeader, Tabs } from '../components/ui/ViewRow.jsx'
 import { fmtStamp, ROLE_LABEL } from '../lib/format.js'
 
-const EMPTY = { name: '', email: '', role: 'editor', is_active: true, password: '' }
+const EMPTY = { name: '', email: '', role: 'editor', district_id: '', is_active: true, password: '' }
 const ROLE_DESC = {
   superadmin: 'Everything, including managing admin users',
   admin: 'All content, settings, deleting and restoring records',
   editor: 'Create, edit and publish content; cannot delete or change settings',
+  district_manager: 'Runs one district in the Thet Bajar Peth portal: events, stall quotas, applicants, sponsors and event media. No website CMS access.',
 }
 
 function validate(form, isNew) {
   const e = {}
   if (form.name.trim().length < 2) e.name = 'Name must contain at least 2 characters'
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) e.email = 'Enter a valid email address'
+  if (form.role === 'district_manager' && !form.district_id) e.district_id = 'Choose the district this manager runs'
   if (isNew || form.password) {
     if (form.password.length < 8) e.password = 'Password must contain at least 8 characters'
     else if (!/[A-Za-z]/.test(form.password) || !/[0-9]/.test(form.password)) e.password = 'Password must contain a letter and a number'
@@ -37,6 +39,7 @@ export default function Users() {
   const [search, setSearch] = useState('')
   const [role, setRole] = useState('')
   const [active, setActive] = useState('')
+  const [district, setDistrict] = useState('')
   const [formOpen, setFormOpen] = useState(false)
   const [editId, setEditId] = useState(null)
   const [form, setForm] = useState(EMPTY)
@@ -47,8 +50,10 @@ export default function Users() {
   const { mutate, loading: saving } = useMutation()
   const trash = tab === 'trash'
 
+  const districts = useResource('/admin/districts')
+  const districtName = id => districts.data?.find(d => d.id === id)?.name_en ?? ''
   const { data, meta, loading, error, refetch } = useList('/admin/users', {
-    page, limit, search: debounced, role, active, trash: trash ? 'true' : '',
+    page, limit, search: debounced, role, active, district, trash: trash ? 'true' : '',
   })
 
   const set = (k, v) => {
@@ -66,7 +71,7 @@ export default function Users() {
 
   function openEdit(row) {
     setEditId(row.id)
-    setForm({ name: row.name, email: row.email, role: row.role, is_active: row.is_active, password: '' })
+    setForm({ name: row.name, email: row.email, role: row.role, district_id: row.district_id ?? '', is_active: row.is_active, password: '' })
     setErrors({})
     setShowPwd(false)
     setFormOpen(true)
@@ -81,7 +86,12 @@ export default function Users() {
     }
     await mutate(async () => {
       try {
-        const body = { ...form, name: form.name.trim(), email: form.email.trim() }
+        const body = {
+          ...form,
+          name: form.name.trim(),
+          email: form.email.trim(),
+          district_id: form.role === 'district_manager' ? Number(form.district_id) : null,
+        }
         if (editId) await api.put(`/admin/users/${editId}`, body)
         else await api.post('/admin/users', body)
         toast.show(editId ? 'User updated' : 'User created', 'ok')
@@ -120,7 +130,16 @@ export default function Users() {
         </>
       ),
     },
-    { key: 'role', label: 'Role', render: v => <Badge tone={v === 'superadmin' ? 'accent' : v === 'admin' ? 'info' : 'neutral'}>{ROLE_LABEL[v]}</Badge> },
+    {
+      key: 'role',
+      label: 'Role',
+      render: (v, r) => (
+        <>
+          <Badge tone={v === 'superadmin' ? 'accent' : v === 'admin' ? 'info' : v === 'district_manager' ? 'warn' : 'neutral'}>{ROLE_LABEL[v]}</Badge>
+          {v === 'district_manager' && <span className="a-row-sub">{districtName(r.district_id)}</span>}
+        </>
+      ),
+    },
     {
       key: 'is_active',
       label: 'Status',
@@ -137,7 +156,7 @@ export default function Users() {
 
   return (
     <>
-      <PageHeader title="Admin Users" desc="People who can sign in to this CMS and what they may do." />
+      <PageHeader title="Admin Users" desc="People who can sign in to the CMS and the Thet Bajar Peth portal, and what they may do." />
       <Tabs value={tab} onChange={v => { setTab(v); setPage(1) }} tabs={[{ value: 'active', label: 'Users' }, { value: 'trash', label: 'Deleted' }]} />
       <DataTable
         columns={columns}
@@ -155,10 +174,16 @@ export default function Users() {
               <Search className="a-search-icon" size={16} />
               <input className="a-search" placeholder="Search name or email…" value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} aria-label="Search" />
             </div>
-            <select className="a-select" value={role} onChange={e => { setRole(e.target.value); setPage(1) }} aria-label="Filter by role">
+            <select className="a-select" value={role} onChange={e => { setRole(e.target.value); setDistrict(''); setPage(1) }} aria-label="Filter by role">
               <option value="">All roles</option>
               {Object.entries(ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
+            {role === 'district_manager' && (
+              <select className="a-select" value={district} onChange={e => { setDistrict(e.target.value); setPage(1) }} aria-label="Filter by district">
+                <option value="">All districts</option>
+                {(districts.data || []).map(d => <option key={d.id} value={d.id}>{d.name_en}</option>)}
+              </select>
+            )}
             <select className="a-select" value={active} onChange={e => { setActive(e.target.value); setPage(1) }} aria-label="Filter by status">
               <option value="">Active and inactive</option>
               <option value="true">Active</option>
@@ -213,6 +238,16 @@ export default function Users() {
             </select>
             <span className="a-field-note">{ROLE_DESC[form.role]}</span>
           </div>
+          {form.role === 'district_manager' && (
+            <div className={`a-field ${errors.district_id ? 'has-error' : ''}`}>
+              <label className="a-label a-label-required" htmlFor="u-district">District</label>
+              <select id="u-district" className="a-input" value={form.district_id} onChange={e => set('district_id', e.target.value)}>
+                <option value="">Choose a district</option>
+                {(districts.data || []).filter(d => d.is_active || d.id === Number(form.district_id)).map(d => <option key={d.id} value={d.id}>{d.name_en}</option>)}
+              </select>
+              {errors.district_id ? <span className="a-field-error">{errors.district_id}</span> : <span className="a-field-note">The manager sees and manages only this district.</span>}
+            </div>
+          )}
           <div className={`a-field ${errors.password ? 'has-error' : ''}`}>
             <label className={`a-label ${editId ? '' : 'a-label-required'}`} htmlFor="u-pwd">{editId ? 'New password' : 'Password'}</label>
             <div style={{ position: 'relative' }}>
