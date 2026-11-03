@@ -8,6 +8,7 @@ import { homeFor } from './lib/roles.js'
 import { validateEvent } from './pages/portal/Events.jsx'
 import { validateDefinition } from './pages/portal/FormBuilder.jsx'
 import { mockApi } from '../test/utils.jsx'
+import { BOOKING_FIELDS } from '../test/bookingForm.js'
 
 const USERS = {
   superadmin: { id: 1, name: 'Super Admin', email: 'sa@test.local', role: 'superadmin', districtId: null },
@@ -40,7 +41,7 @@ function renderAdmin(path, { as, api = {} } = {}) {
     'GET /admin/events': page(),
     'GET /admin/registrations': page(),
     'GET /admin/sponsors': page(),
-    'GET /admin/forms/vendor_registration': { key: 'vendor_registration', title: 'Stall registration form', fields: [] },
+    'GET /admin/forms/vendor_registration': { key: 'vendor_registration', title: 'Stall booking form', fields: BOOKING_FIELDS },
     ...api,
   })
   render(
@@ -68,8 +69,8 @@ describe('role-based routing', () => {
     renderAdmin('/admin/portal', { as: 'district_manager' })
     await screen.findByRole('heading', { name: /District Manager Portal/ })
     const links = navLinks()
-    expect(links).toEqual(expect.arrayContaining(['Portal Overview', 'Events & Stalls', 'Applicants', 'Local Sponsors', 'Event Media', 'GIS Analytics']))
-    for (const hidden of ['Dashboard', 'Page Sections', 'Enquiries', 'Admin Users', 'Form Builder', 'Sponsor Approvals', 'Districts']) {
+    expect(links).toEqual(expect.arrayContaining(['Portal Overview', 'Create Event (Bajar Peth)', 'Applicants', 'Local Sponsors', 'Event Media', 'GIS Analytics']))
+    for (const hidden of ['Dashboard', 'Page Sections', 'Enquiries', 'Admin Users', 'Form Builder', 'Event Approvals', 'Sponsor Approvals', 'Districts']) {
       expect(links).not.toContain(hidden)
     }
   })
@@ -89,7 +90,7 @@ describe('role-based routing', () => {
   it('shows super admins both the CMS and every portal page', async () => {
     renderAdmin('/admin/portal/form-builder', { as: 'superadmin' })
     expect(await screen.findByRole('heading', { name: 'Form Builder' })).toBeInTheDocument()
-    expect(navLinks()).toEqual(expect.arrayContaining(['Dashboard', 'Admin Users', 'Applicants', 'Sponsor Approvals', 'Form Builder', 'Districts']))
+    expect(navLinks()).toEqual(expect.arrayContaining(['Dashboard', 'Admin Users', 'Applicants', 'Event Approvals', 'Sponsor Approvals', 'Form Builder', 'Districts']))
   })
 
   it('asks signed-out visitors to sign in, then lands each role on its home', async () => {
@@ -117,49 +118,109 @@ describe('role-based routing', () => {
   })
 })
 
+// Tests that type whole forms run slower than the 5 s default under a full run.
 describe('portal forms', () => {
   it('validates events like the server', () => {
-    const base = { district_id: '', title_mr: 'x', venue_mr: 'y', start_date: '2026-11-10', end_date: '2026-11-09', quotas: { general: 2, ews: -1, sponsored: '1.5' } }
-    expect(Object.keys(validateEvent(base, { needDistrict: false })).sort()).toEqual(['end_date', 'quotas.ews', 'quotas.sponsored'])
-    expect(validateEvent({ ...base, end_date: '2026-11-12', quotas: { general: 1, ews: 0, sponsored: 0 } }, { needDistrict: true })).toEqual({ district_id: 'Choose the district' })
+    const base = {
+      district_id: '', title_mr: '', venue_mr: '', start_date: '2026-11-10', end_date: '2026-11-09', event_time: '', venue_map_link: 'maps',
+      contact_phone: '123', total_stalls: '', ews: -1, sponsored: '1.5',
+    }
+    expect(Object.keys(validateEvent(base, { needDistrict: true })).sort()).toEqual([
+      'contact_phone', 'district_id', 'end_date', 'event_time', 'quotas.ews', 'quotas.sponsored', 'title_mr', 'total_stalls', 'venue_map_link', 'venue_mr',
+    ])
+    const ok = {
+      ...base, district_id: 26, title_mr: 'x', venue_mr: 'y', end_date: '2026-11-12', event_time: '10 AM', venue_map_link: 'https://maps.example.org',
+      contact_phone: '98220 12345', total_stalls: '10', ews: 2, sponsored: 1,
+    }
+    expect(validateEvent(ok, { needDistrict: true })).toEqual({})
+    expect(validateEvent({ ...ok, ews: 8, sponsored: 3 }, { needDistrict: true })).toEqual({
+      'quotas.ews': 'Reserved and sponsored stalls cannot exceed the stall availability',
+    })
   })
 
   it('validates form-builder definitions like the server', () => {
     const errs = validateDefinition('Form', [
-      { key: 'aadhaar', label_mr: 'a', type: 'text', options: [] },
-      { key: 'size', label_mr: '', type: 'select', options: [] },
-      { key: 'size', label_mr: 'b', type: 'text', options: [] },
+      { key: 'aadhaar', label_mr: 'a', type: 'text', options: [], system: false },
+      { key: 'size', label_mr: '', type: 'select', options: [], system: false },
+      { key: 'size', label_mr: 'b', type: 'text', options: [], system: false },
+      { key: 'pick', label_mr: 'c', type: 'radio', options: [{ value: 'a', label_mr: 'अ' }, { value: 'a', label_mr: 'ब' }], system: false },
+      { key: 'name', label_mr: 'नाव', type: 'text', options: [], system: true },
     ])
     expect(errs).toEqual({
       'fields.0.key': 'This key is used by a built-in field',
       'fields.1.label_mr': 'Marathi label is required',
-      'fields.1.options': 'A dropdown needs at least one option',
+      'fields.1.options': 'A dropdown field needs at least one option',
       'fields.2.key': 'Each field needs a unique key',
+      'fields.3.options': 'Option values must be unique',
     })
   })
 
-  it('lets a district manager create an event with stall quotas in their district', async () => {
+  it('lets a district manager create a Bajar Peth event and send it for approval', async () => {
     const { calls, user } = renderAdmin('/admin/portal/events', {
       as: 'district_manager',
-      api: { 'POST /admin/events': body => ({ id: 11, ...body }) },
+      api: { 'POST /admin/events': body => ({ id: 11, approval_status: 'pending', ...body }) },
     })
-    await user.click(await screen.findByRole('button', { name: /New event/ }))
-    const dialog = screen.getByRole('dialog', { name: 'New event' })
-    expect(within(dialog).queryByLabelText(/^District/)).not.toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Create event' }))
-    expect(within(dialog).getByText('Marathi title is required')).toBeInTheDocument()
-
-    await user.type(within(dialog).getByLabelText(/Title \(Marathi\)/), 'पुणे थेट बाजार')
-    await user.type(within(dialog).getByLabelText(/Venue \(Marathi\)/), 'शिवाजीनगर')
-    for (const [label, n] of [['General', '20'], ['EWS / Reserved', '5'], ['Sponsored', '3']]) {
-      const input = within(dialog).getByLabelText(label)
-      await user.clear(input)
-      await user.type(input, n)
+    expect(await screen.findByRole('heading', { name: 'Create Event (Bajar Peth)' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Create event/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Create Event (Bajar Peth)' })
+    expect(within(dialog).getByLabelText(/^District name/)).toHaveValue('Pune')
+    expect(within(dialog).getByLabelText(/^District name/)).toHaveAttribute('readonly')
+    await user.click(within(dialog).getByRole('button', { name: 'Submit for approval' }))
+    for (const msg of ['Event name is required', 'Event venue is required', 'Venue map link is required', 'Enter the number of stalls (at least 1)', 'Time of event is required', 'Enter a valid 10-digit mobile number']) {
+      expect(within(dialog).getByText(msg)).toBeInTheDocument()
     }
-    await user.click(within(dialog).getByRole('button', { name: 'Create event' }))
+
+    await user.type(within(dialog).getByLabelText(/Event name \(Marathi\)/), 'पुणे बाजार पेठ')
+    await user.type(within(dialog).getByLabelText(/Event venue \(Marathi\)/), 'शिवाजीनगर')
+    await user.type(within(dialog).getByLabelText(/^City/), 'पुणे')
+    await user.type(within(dialog).getByLabelText(/^Venue map link/), 'https://maps.example.org/pune')
+    await user.type(within(dialog).getByLabelText(/^Time of event/), '10 AM – 8 PM')
+    await user.type(within(dialog).getByLabelText(/^Mobile number/), '9822012345')
+    await user.type(within(dialog).getByLabelText(/^Sponsor name/), 'Pune Agro Co-op')
+    await user.type(within(dialog).getByLabelText(/^Stall availability/), '20')
+    const ews = within(dialog).getByLabelText(/EWS \/ Reserved/)
+    await user.clear(ews)
+    await user.type(ews, '5')
+    expect(within(dialog).getByText(/15 general stall/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Submit for approval' }))
     await waitFor(() => expect(calls.some(c => c.method === 'POST' && c.path === '/admin/events')).toBe(true))
-    const body = calls.find(c => c.method === 'POST' && c.path === '/admin/events').body
-    expect(body).toMatchObject({ district_id: null, title_mr: 'पुणे थेट बाजार', quotas: { general: 20, ews: 5, sponsored: 3 }, status: 'draft' })
+    expect(calls.find(c => c.method === 'POST' && c.path === '/admin/events').body).toMatchObject({
+      district_id: null, title_mr: 'पुणे बाजार पेठ', venue_mr: 'शिवाजीनगर', city_mr: 'पुणे', venue_map_link: 'https://maps.example.org/pune',
+      event_time: '10 AM – 8 PM', contact_phone: '9822012345', sponsor_name: 'Pune Agro Co-op', sponsor_logo_media_id: null,
+      cover_media_id: null, total_stalls: 20, quotas: { ews: 5, sponsored: 0 }, status: 'published',
+    })
+    expect(await screen.findByText('Event sent to the super admin for approval')).toBeInTheDocument()
+  }, 15000)
+
+  it('lets a super admin approve events, and requires a reason to reject', async () => {
+    const pending = {
+      id: 11, title_en: 'Pune Bajar Peth', title_mr: 'पुणे', venue_en: 'Shivajinagar', district_name_en: 'Pune', start_date: '2026-11-10',
+      end_date: '2026-11-12', event_time: '10 AM', total_stalls: 20, quotas: { general: { total: 15 }, ews: { total: 5 } },
+      sponsor_name: 'Pune Agro Co-op', created_by_name: 'DM Pune', submitted_at: '2026-11-01T00:00:00Z', contact_phone: '9822012345',
+      approval_status: 'pending', venue_map_link: 'https://maps.example.org',
+    }
+    const { calls, user } = renderAdmin('/admin/portal/event-approvals', {
+      as: 'superadmin',
+      api: { 'GET /admin/events': page([pending]), 'POST /admin/events/11/review': { ...pending, approval_status: 'approved' } },
+    })
+    expect(await screen.findByText('Pune Bajar Peth')).toBeInTheDocument()
+    expect(calls.find(c => c.path === '/admin/events').query).toMatchObject({ approval: 'pending', sort: 'submitted_at' })
+    await user.click(screen.getByRole('button', { name: /Reject/ }))
+    let dialog = screen.getByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Reject' }))
+    expect(within(dialog).getByText('Give the district manager a reason')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    await user.click(screen.getByRole('button', { name: /Approve/ }))
+    dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(/Pune Agro Co-op joins the sponsors marquee/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(calls.find(c => c.path === '/admin/events/11/review')?.body).toEqual({ decision: 'approved', note: '' }))
+  })
+
+  it('blocks the event approval queue for district managers', async () => {
+    renderAdmin('/admin/portal/event-approvals', { as: 'district_manager' })
+    expect(await screen.findByText('You do not have access to this page')).toBeInTheDocument()
   })
 
   it('lets a district manager request super admin approval for a sponsor', async () => {
@@ -190,22 +251,53 @@ describe('portal forms', () => {
     await waitFor(() => expect(calls.find(c => c.path === '/admin/sponsors/9/review')?.body).toEqual({ decision: 'approved', note: '' }))
   })
 
-  it('saves custom questions from the form builder', async () => {
+  it('manages every booking field: built-ins locked, custom fields added and made mandatory', async () => {
     const { calls, user } = renderAdmin('/admin/portal/form-builder', {
       as: 'superadmin',
       api: { 'PUT /admin/forms/vendor_registration': body => ({ key: 'vendor_registration', ...body }) },
     })
-    await user.click(await screen.findByRole('button', { name: /Add question/ }))
-    await user.type(screen.getByLabelText('Label (English)'), 'Years in business')
-    expect(screen.getByLabelText(/^Key/)).toHaveValue('years_in_business')
+    const name = await screen.findByTestId('field-name')
+    expect(within(name).getByText(/Built-in · mandatory/)).toBeInTheDocument()
+    expect(within(name).queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument()
+    expect(within(name).getByRole('switch', { name: /mandatory/ })).toBeDisabled()
+    expect(within(name).getByLabelText('Field type')).toBeDisabled()
+
+    // Built-in fields that are not locked can be made optional or hidden.
+    const phone = screen.getByTestId('field-phone')
+    await user.click(within(phone).getByRole('switch', { name: 'Mobile number mandatory' }))
+    expect(within(phone).getByText('Optional')).toBeInTheDocument()
+    const udyam = screen.getByTestId('field-udyam_number')
+    await user.click(within(udyam).getByRole('switch', { name: /Show/ }))
+    expect(within(udyam).getByText('Shown on the form')).toBeInTheDocument()
+
+    // Every field type is offered for custom fields.
+    await user.click(screen.getByRole('button', { name: /Add field/ }))
+    const added = screen.getByTestId(`field-${BOOKING_FIELDS.length}`)
+    expect([...within(added).getByLabelText('Field type').options].map(o => o.textContent)).toEqual([
+      'Text input', 'Email', 'Phone', 'Number', 'PAN number', 'Date', 'Text area', 'Dropdown', 'Radio buttons', 'Checkbox', 'File upload', 'Password', 'Link',
+    ])
+    await user.type(within(added).getByLabelText('Label (English)'), 'Stall size')
+    expect(within(added).getByLabelText(/^Key/)).toHaveValue('stall_size')
+    await user.selectOptions(within(added).getByLabelText('Field type'), 'radio')
     await user.click(screen.getByRole('button', { name: /Save form/ }))
-    expect(screen.getByText('Marathi label is required')).toBeInTheDocument()
-    await user.type(screen.getByLabelText(/Label \(Marathi\)/), 'व्यवसायाची वर्षे')
-    await user.selectOptions(screen.getByLabelText('Type'), 'number')
+    expect(within(added).getByText('Marathi label is required')).toBeInTheDocument()
+    expect(within(added).getByText('A radio buttons field needs at least one option')).toBeInTheDocument()
+
+    await user.type(within(added).getByLabelText(/Label \(Marathi\)/), 'स्टॉल आकार')
+    await user.click(within(added).getByRole('button', { name: /Add option/ }))
+    await user.type(within(added).getByLabelText('Option 1 value'), 'small')
+    await user.type(within(added).getByLabelText('Option 1 Marathi label'), 'लहान')
+    await user.click(within(added).getByRole('switch', { name: 'Stall size mandatory' }))
     await user.click(screen.getByRole('button', { name: /Save form/ }))
     await waitFor(() => expect(calls.some(c => c.method === 'PUT')).toBe(true))
-    expect(calls.find(c => c.method === 'PUT').body.fields).toEqual([
-      expect.objectContaining({ key: 'years_in_business', label_mr: 'व्यवसायाची वर्षे', label_en: 'Years in business', type: 'number', required: false }),
-    ])
-  })
+    const saved = calls.find(c => c.method === 'PUT').body.fields
+    expect(saved).toHaveLength(BOOKING_FIELDS.length + 1)
+    expect(saved.find(f => f.key === 'phone')).toMatchObject({ required: false })
+    expect(saved.find(f => f.key === 'udyam_number')).toMatchObject({ enabled: true })
+    expect(saved.at(-1)).toMatchObject({
+      key: 'stall_size', label_mr: 'स्टॉल आकार', label_en: 'Stall size', type: 'radio', required: true,
+      options: [{ value: 'small', label_mr: 'लहान', label_en: '' }],
+    })
+    expect(saved.every(f => !('locked' in f) && !('system' in f))).toBe(true)
+  }, 15000)
 })

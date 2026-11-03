@@ -1,26 +1,26 @@
 import { useRef, useState } from 'react'
 import Icon from '../ui/Icon'
 import { useLanguage } from '../../i18n/LanguageContext'
-import { sendOtp, submitRegistration, verifyOtp } from '../../services/thet'
+import { submitRegistration } from '../../services/thet'
 import {
-  CASTE_CATEGORIES, digitsOnly, ewsEligible, isValidPhone, maskAadhaar, normalizePhone, normalizeUdyam, validateVendor,
+  bookingPayload, CASTE_CATEGORIES, digitsOnly, FILE_ACCEPT, isRequired, maskAadhaar, validateBooking, visibleFields,
 } from '../../lib/vendorRules'
 import '../sections/RegistrationCTA.css'
 import './thet.css'
 
-const INITIAL = {
-  name: '', business_name: '', nature_of_business: '', category_id: '', aadhaar: '', udyam_number: '',
-  caste_category: '', quota_type: 'general', phone: '', email: '', consent: false, extra: {}, website: '',
-}
-const ORDER = ['name', 'business_name', 'nature_of_business', 'category_id', 'aadhaar', 'udyam_number', 'caste_category', 'quota_type', 'phone', 'email']
+const INITIAL = { product_categories: [], consent: false, website: '' }
+// Wide fields span both columns of the form grid.
+const WIDE = new Set(['textarea', 'radio', 'checkbox', 'file'])
 
-function Field({ id, label, required, optional, error, hint, children }) {
+function Field({ id, label, required, optional, error, hint, children, wide, group }) {
+  const Label = group ? 'legend' : 'label'
+  const Wrap = group ? 'fieldset' : 'div'
   return (
-    <div className="field">
-      <label className="field__label" htmlFor={id}>
+    <Wrap className={`field${wide ? ' register__wide' : ''}${group ? ' tb-group' : ''}`} {...(group ? { 'aria-describedby': error ? `${id}-error` : undefined } : {})}>
+      <Label className="field__label" {...(group ? { id: `${id}-label` } : { htmlFor: id })}>
         {label}
         {required ? <span className="field__req" aria-hidden="true"> *</span> : <span className="field__opt"> {optional}</span>}
-      </label>
+      </Label>
       {children}
       {error ? (
         <p className="field__error" id={`${id}-error`}>
@@ -30,87 +30,48 @@ function Field({ id, label, required, optional, error, hint, children }) {
       ) : hint ? (
         <p className="field__hint">{hint}</p>
       ) : null}
-    </div>
+    </Wrap>
   )
 }
 
-// Stall application: applicant and business details, Aadhaar (masked) and
-// Udyam numbers, caste category, the stall quota, an OTP-verified mobile
-// number and any questions added in the super admin form builder.
-export default function VendorRegistrationForm({ event, slots, categories, customFields = [], onSubmitted }) {
-  const { t, lang, num } = useLanguage()
+// The stall booking form, built from the form-builder definition: the core
+// fields (name, business, nature of business, product categories, Aadhaar,
+// caste category with caste name and certificate for EWS / reserved
+// categories), the optional system fields the super admin enabled, and any
+// custom questions, in the configured order.
+export default function VendorRegistrationForm({ event, slots, fields, categories, maxMb = 5, onSubmitted, onCancel }) {
+  const { t, lang } = useLanguage()
   const ui = t.tbp.book
-  const [form, setForm] = useState(INITIAL)
+  const [values, setValues] = useState(INITIAL)
+  const [files, setFiles] = useState({})
   const [errors, setErrors] = useState({})
   const [showAadhaar, setShowAadhaar] = useState(false)
-  const [otp, setOtp] = useState({ requestId: null, code: '', token: null, phone: '', devCode: '', busy: false, error: '' })
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState('')
   const [done, setDone] = useState(null)
   const formRef = useRef(null)
 
-  const otpVerified = Boolean(otp.token) && otp.phone === normalizePhone(form.phone)
-  const errText = key => (errors[key] ? ui.errors[errors[key]] ?? errors[key] : null)
-
-  function set(key, value) {
-    setForm(f => {
-      const next = { ...f, [key]: value }
-      // Picking a category that is not EWS-eligible moves the choice back to general.
-      if (key === 'caste_category' && f.quota_type === 'ews' && !ewsEligible(value)) next.quota_type = 'general'
-      return next
-    })
-    setErrors(e => (e[key] ? { ...e, [key]: null } : e))
+  const label = f => (lang === 'en' && f.label_en) || f.label_mr
+  const errKey = f => (f.system ? f.key : `extra.${f.key}`)
+  const errText = key => {
+    const e = errors[key]
+    if (!e) return null
+    const msg = ui.errors[e]
+    return typeof msg === 'function' ? msg(maxMb) : msg ?? e
   }
-  const setExtra = (key, value) => {
-    setForm(f => ({ ...f, extra: { ...f.extra, [key]: value } }))
-    setErrors(e => ({ ...e, [`extra.${key}`]: null }))
+  const clear = key => setErrors(e => (e[key] ? { ...e, [key]: null } : e))
+
+  const set = (f, value) => {
+    setValues(v => ({ ...v, [f.key]: value }))
+    clear(errKey(f))
   }
-
-  const control = key => ({
-    id: `vr-${key}`,
-    name: key,
-    'aria-invalid': errors[key] ? 'true' : undefined,
-    'aria-describedby': errors[key] ? `vr-${key}-error` : undefined,
-  })
-
-  function failMessage(err) {
-    if (err.status === 0) return ui.errors.network
-    if (err.status === 429) return err.message || ui.errors.rate
-    return null
-  }
-
-  async function requestOtp() {
-    if (!isValidPhone(form.phone)) {
-      setErrors(e => ({ ...e, phone: 'phone' }))
-      return
-    }
-    setOtp(o => ({ ...o, busy: true, error: '' }))
-    try {
-      const res = await sendOtp(normalizePhone(form.phone))
-      setOtp({ requestId: res.request_id, code: '', token: null, phone: '', devCode: res.dev_code || '', busy: false, error: '', sent: true })
-    } catch (err) {
-      setOtp(o => ({ ...o, busy: false, error: failMessage(err) || err.details?.[0]?.message || err.message }))
-    }
-  }
-
-  async function confirmOtp() {
-    if (!/^\d{6}$/.test(otp.code)) {
-      setOtp(o => ({ ...o, error: ui.errors.code }))
-      return
-    }
-    setOtp(o => ({ ...o, busy: true, error: '' }))
-    try {
-      const phone = normalizePhone(form.phone)
-      const res = await verifyOtp({ request_id: otp.requestId, phone, code: otp.code })
-      setOtp(o => ({ ...o, token: res.otp_token, phone, busy: false, error: '' }))
-      setErrors(e => ({ ...e, phone: null }))
-    } catch (err) {
-      setOtp(o => ({ ...o, busy: false, error: failMessage(err) || err.details?.[0]?.message || err.message }))
-    }
+  const setFile = (f, file) => {
+    setFiles(fs => ({ ...fs, [f.key]: file ?? null }))
+    clear(errKey(f))
   }
 
   function focusFirst(errs) {
-    const first = [...ORDER, ...customFields.map(f => `extra.${f.key}`), 'consent'].find(k => errs[k])
+    const first = [...visibleFields(fields, values).map(errKey), 'consent'].find(k => errs[k])
     if (first) formRef.current?.querySelector(`[name="${first}"]`)?.focus()
   }
 
@@ -118,7 +79,7 @@ export default function VendorRegistrationForm({ event, slots, categories, custo
     ev.preventDefault()
     if (sending) return
     setFailure('')
-    const errs = validateVendor(form, customFields, { otpVerified })
+    const errs = validateBooking(fields, values, files, { maxMb })
     if (Object.keys(errs).length) {
       setErrors(errs)
       focusFirst(errs)
@@ -126,40 +87,22 @@ export default function VendorRegistrationForm({ event, slots, categories, custo
     }
     setSending(true)
     try {
-      const res = await submitRegistration({
-        event_id: event.id,
-        quota_type: form.quota_type,
-        name: form.name.trim(),
-        business_name: form.business_name.trim(),
-        nature_of_business: form.nature_of_business.trim(),
-        category_id: Number(form.category_id),
-        aadhaar: digitsOnly(form.aadhaar),
-        udyam_number: normalizeUdyam(form.udyam_number),
-        caste_category: form.caste_category,
-        phone: otp.phone,
-        otp_token: otp.token,
-        email: form.email.trim(),
-        extra: form.extra,
-        consent: form.consent,
-        language: lang,
-        website: form.website,
-      })
+      const shown = new Set(visibleFields(fields, values).map(f => f.key))
+      const upload = Object.fromEntries(Object.entries(files).filter(([k, f]) => f && shown.has(k)))
+      const res = await submitRegistration(bookingPayload(fields, values, { eventId: event.id, lang }), upload)
       setDone(res)
-      onSubmitted?.()
+      onSubmitted?.(res)
     } catch (err) {
       const server = {}
       for (const d of err.details || []) {
         if (d.field === 'aadhaar' && err.status === 409) server.aadhaar = 'duplicate'
-        else if (d.field === 'phone') server.phone = 'otp_required'
         else if (d.field) server[d.field] = d.message
       }
-      // A used or expired token cannot be retried; ask for a fresh OTP.
-      if (server.phone) setOtp({ requestId: null, code: '', token: null, phone: '', devCode: '', busy: false, error: '' })
-      if (Object.keys(server).length) {
+      if (Object.keys(server).length && !server.event_id) {
         setErrors(server)
         focusFirst(server)
       } else {
-        setFailure(failMessage(err) || ui.errors.submit)
+        setFailure(err.status === 0 ? ui.errors.network : err.status === 429 ? err.message || ui.errors.rate : server.event_id ? ui.closed : ui.errors.submit)
       }
     } finally {
       setSending(false)
@@ -167,16 +110,16 @@ export default function VendorRegistrationForm({ event, slots, categories, custo
   }
 
   function reset() {
-    setForm(INITIAL)
+    setValues(INITIAL)
+    setFiles({})
     setErrors({})
-    setOtp({ requestId: null, code: '', token: null, phone: '', devCode: '', busy: false, error: '' })
     setDone(null)
   }
 
   if (done) {
     const waitlisted = done.status === 'waitlisted'
     return (
-      <div className="register__done tb-done" role="status" tabIndex={-1}>
+      <div className="register__done tb-done" role="status">
         <span className="register__done-icon">
           <Icon name={waitlisted ? 'clock' : 'checkCircle'} size={28} />
         </span>
@@ -185,195 +128,190 @@ export default function VendorRegistrationForm({ event, slots, categories, custo
         <p className="tb-done__ref">
           {ui.reference}: <strong data-testid="reference">{done.reference_no}</strong>
         </p>
-        <button type="button" className="btn btn--ghost" onClick={reset}>{ui.another}</button>
+        <div className="tb-form__actions">
+          <button type="button" className="btn btn--ghost" onClick={reset}>{ui.another}</button>
+          <button type="button" className="btn btn--primary" onClick={onCancel}>{ui.close}</button>
+        </div>
       </div>
     )
   }
 
-  const quota = key => slots?.quotas?.[key] ?? { total: 0, available: 0 }
-  const chosenFull = quota(form.quota_type).available === 0
-  const label = f => (lang === 'en' && f.label_en) || f.label_mr
+  const full = slots?.state === 'waitlist'
+
+  function control(f) {
+    const key = errKey(f)
+    const id = `vr-${f.key}`
+    const err = errText(key)
+    const a11y = { id, name: key, 'aria-invalid': err ? 'true' : undefined, 'aria-describedby': err ? `${id}-error` : undefined }
+    const value = values[f.key] ?? ''
+    const props = { label: label(f), required: isRequired(f, values), optional: ui.optional, error: err, id }
+
+    // Groups of options: checkboxes and radio buttons.
+    const options =
+      f.key === 'product_categories'
+        ? categories.map(c => ({ value: String(c.id), label: c.name }))
+        : (f.options ?? []).map(o => ({ value: o.value, label: label(o) }))
+    if (f.key === 'product_categories' || (f.type === 'checkbox' && options.length) || f.type === 'radio') {
+      const multi = f.type === 'checkbox'
+      const chosen = multi ? (Array.isArray(value) ? value.map(String) : []) : String(value)
+      return (
+        <Field key={f.key} {...props} group wide hint={f.key === 'product_categories' ? ui.hints.product_categories : null}>
+          <div className="tb-options" role={multi ? undefined : 'radiogroup'} aria-labelledby={`${id}-label`}>
+            {options.map((o, i) => (
+              <label key={o.value} className="tb-option">
+                <input
+                  type={multi ? 'checkbox' : 'radio'}
+                  name={key}
+                  value={o.value}
+                  id={i === 0 ? id : undefined}
+                  aria-invalid={a11y['aria-invalid']}
+                  checked={multi ? chosen.includes(o.value) : chosen === o.value}
+                  onChange={e =>
+                    set(f, multi ? (e.target.checked ? [...chosen, o.value] : chosen.filter(x => x !== o.value)) : o.value)
+                  }
+                />
+                <span>{o.label}</span>
+              </label>
+            ))}
+          </div>
+        </Field>
+      )
+    }
+
+    if (f.type === 'checkbox') {
+      return (
+        <div key={f.key} className="register__wide">
+          <label className="check">
+            <input type="checkbox" {...a11y} checked={value === true} onChange={e => set(f, e.target.checked)} />
+            <span>{label(f)}{isRequired(f, values) && <span className="field__req" aria-hidden="true"> *</span>}</span>
+          </label>
+          {props.error && <p className="field__error" id={`${id}-error`}><Icon name="alert" size={14} />{props.error}</p>}
+        </div>
+      )
+    }
+
+    if (f.type === 'file') {
+      const file = files[f.key]
+      return (
+        <Field key={f.key} {...props} wide hint={ui.hints.file(maxMb)}>
+          <div className="tb-file">
+            <input
+              {...a11y}
+              className="tb-file__input"
+              type="file"
+              accept={FILE_ACCEPT}
+              onChange={e => setFile(f, e.target.files?.[0])}
+            />
+            {file && (
+              <span className="tb-file__name">
+                <Icon name="checkCircle" size={16} /> {file.name}
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => {
+                  setFile(f, null)
+                  const input = formRef.current?.querySelector(`#${id}`)
+                  if (input) input.value = ''
+                }}>{ui.removeFile}</button>
+              </span>
+            )}
+          </div>
+        </Field>
+      )
+    }
+
+    if (f.key === 'aadhaar') {
+      // No maxLength on the input: a pasted "2345 6789 0123" must keep all 12
+      // digits, so other characters are dropped and the digits capped here.
+      const masked = maskAadhaar(value)
+      return (
+        <Field key={f.key} {...props} hint={masked ? `${masked} · ${ui.hints.aadhaar}` : ui.hints.aadhaar}>
+          <div className="tb-input-row">
+            <input
+              {...a11y}
+              className="input"
+              type={showAadhaar ? 'text' : 'password'}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="off"
+              value={value}
+              onChange={e => set(f, digitsOnly(e.target.value).slice(0, 12))}
+            />
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowAadhaar(s => !s)} aria-pressed={showAadhaar} aria-controls={id}>
+              {showAadhaar ? ui.hide : ui.show}
+            </button>
+          </div>
+        </Field>
+      )
+    }
+
+    if (f.type === 'select') {
+      const opts = f.key === 'caste_category' ? CASTE_CATEGORIES.map(c => ({ value: c, label: ui.castes[c] })) : options
+      return (
+        <Field key={f.key} {...props} hint={f.key === 'caste_category' ? ui.hints.caste : null}>
+          <select {...a11y} className="input" value={value} onChange={e => set(f, e.target.value)}>
+            <option value="">{ui.choose}</option>
+            {opts.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </Field>
+      )
+    }
+
+    if (f.type === 'textarea') {
+      return (
+        <Field key={f.key} {...props} wide>
+          <textarea {...a11y} className="input" rows={3} maxLength={f.max ?? 2000} placeholder={f.placeholder || undefined} value={value} onChange={e => set(f, e.target.value)} />
+        </Field>
+      )
+    }
+
+    const input = {
+      email: { type: 'email', autoComplete: 'email', maxLength: 160 },
+      phone: { type: 'tel', inputMode: 'numeric', autoComplete: 'tel-national', maxLength: 16 },
+      number: { type: 'text', inputMode: 'decimal', maxLength: 30 },
+      pan: { type: 'text', className: 'input tb-upper', maxLength: 10, autoComplete: 'off' },
+      date: { type: 'date' },
+      password: { type: 'password', autoComplete: 'new-password', maxLength: 128 },
+      url: { type: 'url', inputMode: 'url', maxLength: 500 },
+    }[f.type] ?? { type: 'text', maxLength: f.max ?? (f.key === 'name' ? 100 : 200) }
+    const auto = { name: 'name', business_name: 'organization' }[f.key]
+    const hint = f.key === 'udyam_number' ? ui.hints.udyam : ui.hints[f.type] && typeof ui.hints[f.type] === 'string' ? ui.hints[f.type] : null
+    return (
+      <Field key={f.key} {...props} hint={hint}>
+        <input
+          {...a11y}
+          className={f.key === 'udyam_number' ? 'input tb-upper' : 'input'}
+          autoComplete={auto}
+          placeholder={f.placeholder || (f.key === 'udyam_number' ? 'UDYAM-MH-00-0000000' : undefined)}
+          {...input}
+          value={value}
+          onChange={e => set(f, e.target.value)}
+        />
+      </Field>
+    )
+  }
 
   return (
     <form className="register__form tb-form" ref={formRef} onSubmit={submit} noValidate aria-busy={sending}>
       {/* Honeypot: hidden from people, tempting to bots. */}
       <div className="sr-only" aria-hidden="true">
-        <input tabIndex={-1} autoComplete="off" name="website" value={form.website} onChange={e => set('website', e.target.value)} />
+        <input tabIndex={-1} autoComplete="off" name="website" value={values.website} onChange={e => setValues(v => ({ ...v, website: e.target.value }))} />
       </div>
 
-      <fieldset className="tb-fieldset">
-        <legend>{ui.sections.applicant}</legend>
-        <div className="register__fields">
-          <Field id="vr-name" label={ui.labels.name} required error={errText('name')}>
-            <input {...control('name')} className="input" autoComplete="name" maxLength={100} value={form.name} onChange={e => set('name', e.target.value)} />
-          </Field>
-          <Field id="vr-business_name" label={ui.labels.business_name} required error={errText('business_name')}>
-            <input {...control('business_name')} className="input" autoComplete="organization" maxLength={150} value={form.business_name} onChange={e => set('business_name', e.target.value)} />
-          </Field>
-          <Field id="vr-nature_of_business" label={ui.labels.nature_of_business} required error={errText('nature_of_business')}>
-            <input {...control('nature_of_business')} className="input" maxLength={200} value={form.nature_of_business} onChange={e => set('nature_of_business', e.target.value)} />
-          </Field>
-          <Field id="vr-category_id" label={ui.labels.category_id} required error={errText('category_id')}>
-            <select {...control('category_id')} className="input" value={form.category_id} onChange={e => set('category_id', e.target.value)}>
-              <option value="">{ui.choose}</option>
-              {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </Field>
-        </div>
-      </fieldset>
-
-      <fieldset className="tb-fieldset">
-        <legend>{ui.sections.identity}</legend>
-        <div className="register__fields">
-          <Field id="vr-aadhaar" label={ui.labels.aadhaar} required error={errText('aadhaar')} hint={maskAadhaar(form.aadhaar) ? `${maskAadhaar(form.aadhaar)} · ${ui.hints.aadhaar}` : ui.hints.aadhaar}>
-            <div className="tb-input-row">
-              <input
-                {...control('aadhaar')}
-                className="input"
-                type={showAadhaar ? 'text' : 'password'}
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={14}
-                value={form.aadhaar}
-                onChange={e => set('aadhaar', e.target.value.replace(/[^\d\s]/g, ''))}
-              />
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowAadhaar(s => !s)} aria-pressed={showAadhaar} aria-controls="vr-aadhaar">
-                {showAadhaar ? ui.hide : ui.show}
-              </button>
-            </div>
-          </Field>
-          <Field id="vr-udyam_number" label={ui.labels.udyam_number} required error={errText('udyam_number')} hint={ui.hints.udyam}>
-            <input {...control('udyam_number')} className="input tb-upper" autoComplete="off" maxLength={24} placeholder="UDYAM-MH-00-0000000" value={form.udyam_number} onChange={e => set('udyam_number', e.target.value)} />
-          </Field>
-          <Field id="vr-caste_category" label={ui.labels.caste_category} required error={errText('caste_category')}>
-            <select {...control('caste_category')} className="input" value={form.caste_category} onChange={e => set('caste_category', e.target.value)}>
-              <option value="">{ui.choose}</option>
-              {CASTE_CATEGORIES.map(c => <option key={c} value={c}>{ui.castes[c]}</option>)}
-            </select>
-          </Field>
-        </div>
-      </fieldset>
-
-      <fieldset className="tb-fieldset" aria-describedby={errors.quota_type ? 'vr-quota_type-error' : undefined}>
-        <legend>{ui.sections.stall}</legend>
-        <div className="tb-quota" role="radiogroup" aria-label={ui.labels.quota_type}>
-          {['general', 'ews'].filter(k => quota(k).total > 0).map(k => {
-            const disabled = k === 'ews' && !ewsEligible(form.caste_category)
-            const q = quota(k)
-            return (
-              <label key={k} className={`tb-quota__opt${form.quota_type === k ? ' is-on' : ''}${disabled ? ' is-disabled' : ''}`}>
-                <input type="radio" name="quota_type" value={k} checked={form.quota_type === k} disabled={disabled} onChange={() => set('quota_type', k)} />
-                <span className="tb-quota__name">{ui[k]}</span>
-                <span className={q.available ? 'tb-left' : 'tb-full'}>{q.available ? ui.of(num(q.available), num(q.total)) : ui.full}</span>
-              </label>
-            )
-          })}
-        </div>
-        <p className="field__hint">{ui.ewsNote}</p>
-        {errors.quota_type && (
-          <p className="field__error" id="vr-quota_type-error"><Icon name="alert" size={14} />{errText('quota_type')}</p>
-        )}
-      </fieldset>
-
-      <fieldset className="tb-fieldset">
-        <legend>{ui.sections.contact}</legend>
-        <div className="register__fields">
-          <Field id="vr-phone" label={ui.labels.phone} required error={errText('phone')}>
-            <div className="tb-input-row">
-              <input
-                {...control('phone')}
-                className="input"
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel-national"
-                maxLength={14}
-                value={form.phone}
-                readOnly={otpVerified}
-                onChange={e => set('phone', e.target.value)}
-              />
-              {otpVerified ? (
-                <span className="tb-verified"><Icon name="checkCircle" size={16} /> {ui.verified}</span>
-              ) : (
-                <button type="button" className="btn btn--ghost btn--sm" onClick={requestOtp} disabled={otp.busy}>
-                  {otp.requestId ? ui.resendOtp : ui.sendOtp}
-                </button>
-              )}
-            </div>
-          </Field>
-          <Field id="vr-email" label={ui.labels.email} optional={ui.optional} error={errText('email')}>
-            <input {...control('email')} className="input" type="email" autoComplete="email" maxLength={160} value={form.email} onChange={e => set('email', e.target.value)} />
-          </Field>
-          {otp.requestId && !otpVerified && (
-            <Field id="vr-otp" label={ui.labels.otp} required error={otp.error || null} hint={otp.devCode ? ui.devCode(otp.devCode) : ui.otpSent}>
-              <div className="tb-input-row">
-                <input
-                  id="vr-otp"
-                  name="otp"
-                  className="input"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  value={otp.code}
-                  onChange={e => setOtp(o => ({ ...o, code: e.target.value.replace(/\D/g, ''), error: '' }))}
-                />
-                <button type="button" className="btn btn--primary btn--sm" onClick={confirmOtp} disabled={otp.busy}>{ui.verifyOtp}</button>
-              </div>
-            </Field>
-          )}
-          {!otp.requestId && otp.error && <p className="field__error"><Icon name="alert" size={14} />{otp.error}</p>}
-        </div>
-      </fieldset>
-
-      {customFields.length > 0 && (
-        <fieldset className="tb-fieldset">
-          <legend>{ui.sections.more}</legend>
-          <div className="register__fields">
-            {customFields.map(f => {
-              const key = `extra.${f.key}`
-              const id = `vr-x-${f.key}`
-              const common = { id, name: key, 'aria-invalid': errors[key] ? 'true' : undefined, 'aria-describedby': errors[key] ? `${id}-error` : undefined }
-              const value = form.extra[f.key] ?? (f.type === 'checkbox' ? false : '')
-              if (f.type === 'checkbox') {
-                return (
-                  <div key={f.key} className="register__wide">
-                    <label className="check">
-                      <input type="checkbox" {...common} checked={value} onChange={e => setExtra(f.key, e.target.checked)} />
-                      <span>{label(f)}{f.required && <span className="field__req" aria-hidden="true"> *</span>}</span>
-                    </label>
-                    {errors[key] && <p className="field__error" id={`${id}-error`}><Icon name="alert" size={14} />{errText(key)}</p>}
-                  </div>
-                )
-              }
-              return (
-                <Field key={f.key} id={id} label={label(f)} required={f.required} optional={ui.optional} error={errText(key)}>
-                  {f.type === 'select' ? (
-                    <select {...common} className="input" value={value} onChange={e => setExtra(f.key, e.target.value)}>
-                      <option value="">{ui.choose}</option>
-                      {f.options.map(o => <option key={o.value} value={o.value}>{label(o)}</option>)}
-                    </select>
-                  ) : f.type === 'textarea' ? (
-                    <textarea {...common} className="input" rows={3} maxLength={f.max ?? 1000} value={value} onChange={e => setExtra(f.key, e.target.value)} />
-                  ) : (
-                    <input
-                      {...common}
-                      className="input"
-                      type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
-                      maxLength={f.type === 'text' ? f.max ?? 200 : undefined}
-                      value={value}
-                      onChange={e => setExtra(f.key, e.target.value)}
-                    />
-                  )}
-                </Field>
-              )
-            })}
-          </div>
-        </fieldset>
-      )}
+      <div className="register__fields">{visibleFields(fields, values).map(control)}</div>
 
       <div className="register__wide">
         <label className="check">
-          <input type="checkbox" {...control('consent')} checked={form.consent} onChange={e => set('consent', e.target.checked)} />
-          <span>{ui.labels.consent}</span>
+          <input
+            type="checkbox"
+            id="vr-consent"
+            name="consent"
+            aria-invalid={errors.consent ? 'true' : undefined}
+            aria-describedby={errors.consent ? 'vr-consent-error' : undefined}
+            checked={values.consent}
+            onChange={e => {
+              setValues(v => ({ ...v, consent: e.target.checked }))
+              clear('consent')
+            }}
+          />
+          <span>{ui.declaration}</span>
         </label>
         {errors.consent && <p className="field__error" id="vr-consent-error"><Icon name="alert" size={14} />{errText('consent')}</p>}
       </div>
@@ -385,10 +323,16 @@ export default function VendorRegistrationForm({ event, slots, categories, custo
         </p>
       )}
 
-      <button type="submit" className="btn btn--primary btn--lg register__submit" disabled={sending}>
-        <Icon name={chosenFull ? 'clock' : 'send'} size={18} />
-        {sending ? ui.sending : chosenFull ? ui.submitWaitlist : ui.submit}
-      </button>
+      <div className="tb-form__actions">
+        <button type="button" className="btn btn--ghost" onClick={onCancel} disabled={sending}>
+          {ui.cancel}
+        </button>
+        <button type="submit" className="btn btn--primary" disabled={sending}>
+          <Icon name={full ? 'clock' : 'send'} size={18} />
+          {sending ? ui.sending : full ? ui.submitWaitlist : ui.submit}
+        </button>
+      </div>
+      {full && <p className="field__hint">{ui.fullHint}</p>}
     </form>
   )
 }

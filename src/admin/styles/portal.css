@@ -155,3 +155,28 @@
   gap: 0.6rem;
   font-size: 0.875rem;
 }
+
+/* Form builder: a built-in field switched off for the public form. */
+.pt-field-off .a-panel-body > :not(.a-flex-center) {
+  opacity: 0.55;
+}
+
+.pt-files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35rem;
+}
+.pt-files li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.pt-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.4rem 1rem;
+  font-size: 0.875rem;
+}

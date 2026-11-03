@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { BadgeCheck, Eye, KeyRound, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { BadgeCheck, Download, Eye, FileText, KeyRound, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { api, fieldErrors } from '../../api/client.js'
 import { useDebounce, useList, useMutation, useResource } from '../../hooks/useApi.js'
 import { useAdminAuth } from '../../context/AdminAuthContext.jsx'
@@ -12,7 +12,7 @@ import { useToast } from '../../components/ui/Toast.jsx'
 import { PageHeader, ViewRow } from '../../components/ui/ViewRow.jsx'
 import { fmtStamp } from '../../lib/format.js'
 import { CASTE_LABEL, EWS_ELIGIBLE, eventTitle, QUOTA_LABEL, QUOTA_TYPES, REG_STATUS } from '../../lib/portal.js'
-import { isValidAadhaar, isValidPhone, normalizeUdyam, UDYAM_RE } from '../../../lib/vendorRules.js'
+import { digitsOnly, isValidAadhaar, isValidPhone, normalizePhone, normalizeUdyam, UDYAM_RE } from '../../../lib/vendorRules.js'
 
 export const RegBadge = ({ status }) => <Badge tone={REG_STATUS[status]?.tone}>{REG_STATUS[status]?.label ?? status}</Badge>
 
@@ -28,23 +28,29 @@ const NEXT = {
 const ACTION_LABEL = { approved: 'Approve', pending: 'Back to pending', waitlisted: 'Move to waitlist', rejected: 'Reject', cancelled: 'Cancel booking' }
 
 const EMPTY_NEW = {
-  event_id: '', quota_type: 'sponsored', name: '', business_name: '', nature_of_business: '', category_id: '',
-  aadhaar: '', udyam_number: '', caste_category: 'open', phone: '', email: '', dm_notes: '',
+  event_id: '', quota_type: 'sponsored', name: '', business_name: '', nature_of_business: '', product_categories: [],
+  aadhaar: '', udyam_number: '', caste_category: 'open', caste_name: '', phone: '', email: '', dm_notes: '',
 }
 
-function validateNew(f) {
+// The applicant-entry rules (backend registrations.schema.js, manager mode);
+// `phoneRequired` follows the form builder.
+export function validateNew(f, { phoneRequired = true } = {}) {
   const e = {}
   if (!f.event_id) e.event_id = 'Choose an event'
   if (f.name.trim().length < 2) e.name = 'Name must contain at least 2 characters'
   if (f.business_name.trim().length < 2) e.business_name = 'Business name is required'
-  if (f.nature_of_business.trim().length < 3) e.nature_of_business = 'Describe the business'
-  if (!f.category_id) e.category_id = 'Choose a product category'
-  if (!isValidAadhaar(f.aadhaar)) e.aadhaar = 'Enter a valid 12-digit Aadhaar number'
-  if (!UDYAM_RE.test(normalizeUdyam(f.udyam_number))) e.udyam_number = 'Enter a valid Udyam number (UDYAM-XX-00-0000000)'
-  if (!isValidPhone(f.phone)) e.phone = 'Enter a valid 10-digit mobile number'
+  if (!f.nature_of_business) e.nature_of_business = 'Choose the nature of business'
+  if (!f.product_categories.length) e.product_categories = 'Choose at least one product category'
+  if (!isValidAadhaar(f.aadhaar)) e.aadhaar = 'Enter a valid 12-digit Aadhaar number (digits only)'
+  if (f.udyam_number && !UDYAM_RE.test(normalizeUdyam(f.udyam_number))) e.udyam_number = 'Enter a valid Udyam number (UDYAM-XX-00-0000000)'
+  if (EWS_ELIGIBLE.includes(f.caste_category) && f.caste_name.trim().length < 2) e.caste_name = 'Caste name is required for EWS / reserved categories'
+  if (f.phone ? !isValidPhone(f.phone) : phoneRequired) e.phone = 'Enter a valid 10-digit mobile number'
   if (f.quota_type === 'ews' && !EWS_ELIGIBLE.includes(f.caste_category)) e.quota_type = 'EWS stalls need an eligible category'
   return e
 }
+
+const FILE_LABEL = { caste_certificate: 'Caste certificate' }
+const answer = v => (Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v ?? ''))
 
 function Detail({ id, onClose, onChanged }) {
   const toast = useToast()
@@ -82,7 +88,16 @@ function Detail({ id, onClose, onChanged }) {
     }
   }
 
+  async function download(key) {
+    try {
+      await api.download(`/admin/registrations/${id}/files/${key}`, `${r.reference_no}-${key}`)
+    } catch (err) {
+      toast.show(err.message, 'bad')
+    }
+  }
+
   const extra = Object.entries(r?.extra ?? {})
+  const files = Object.entries(r?.files ?? {})
   return (
     <Modal open={!!id} onClose={onClose} title={r ? `${r.reference_no} · ${r.name}` : 'Application'} size="lg">
       {loading && !r ? <p className="a-text-muted">Loading…</p> : error ? <p className="a-field-error">{error}</p> : r && (
@@ -108,13 +123,29 @@ function Detail({ id, onClose, onChanged }) {
               <ViewRow label="Event">{r.event_title_en || r.event_title_mr} · {r.district_name_en}</ViewRow>
               <ViewRow label="Business">{r.business_name}</ViewRow>
               <ViewRow label="Nature of business">{r.nature_of_business}</ViewRow>
-              <ViewRow label="Product category" empty={!r.category_label}>{r.category_label}</ViewRow>
+              <ViewRow label="Product categories" empty={!r.category_label}>{r.category_label}</ViewRow>
               <ViewRow label="Caste category">{CASTE_LABEL[r.caste_category] ?? r.caste_category}</ViewRow>
-              <ViewRow label="Mobile">
-                {r.phone} {r.phone_verified_at ? <Badge tone="ok">OTP verified</Badge> : <Badge tone="neutral">Entered by manager</Badge>}
+              <ViewRow label="Caste name" empty={!r.caste_name}>{r.caste_name}</ViewRow>
+              <ViewRow label="Mobile" empty={!r.phone}>
+                {r.phone} {r.source === 'manager' && <Badge tone="neutral">Entered by manager</Badge>}
               </ViewRow>
               <ViewRow label="Email" empty={!r.email}>{r.email}</ViewRow>
-              {extra.map(([k, v]) => <ViewRow key={k} label={k.replace(/_/g, ' ')}>{String(v)}</ViewRow>)}
+              {extra.map(([k, v]) => <ViewRow key={k} label={k.replace(/_/g, ' ')} empty={answer(v) === ''}>{answer(v)}</ViewRow>)}
+              {files.length > 0 && (
+                <ViewRow label="Documents">
+                  <ul className="pt-files">
+                    {files.map(([k, f]) => (
+                      <li key={k}>
+                        <FileText size={14} /> <span>{FILE_LABEL[k] ?? k.replace(/_/g, ' ')}</span>
+                        <span className="a-text-muted a-text-sm">{f.original_name} · {Math.max(1, Math.round(f.size_bytes / 1024))} KB</span>
+                        <button type="button" className="a-btn a-btn-ghost a-btn-sm" onClick={() => download(k)} title="Downloads are recorded in the activity log">
+                          <Download size={14} /> Download
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </ViewRow>
+              )}
             </div>
             <div>
               <ViewRow label="Aadhaar">
@@ -125,13 +156,15 @@ function Detail({ id, onClose, onChanged }) {
                   </button>
                 )}
               </ViewRow>
-              <ViewRow label="Udyam number">
-                <span className="pt-mono">{r.udyam_number}</span>
-                <div className="a-flex-center a-gap-2 a-mt-1">
-                  <Switch on={r.udyam_verified} disabled={busy} onToggle={() => patch({ udyam_verified: !r.udyam_verified }, r.udyam_verified ? 'Udyam marked unverified' : 'Udyam marked verified')} />
-                  <span className="a-text-sm">{r.udyam_verified ? <><BadgeCheck size={14} /> Verified</> : 'Not verified yet'}</span>
-                </div>
-              </ViewRow>
+              {r.udyam_number && (
+                <ViewRow label="Udyam number">
+                  <span className="pt-mono">{r.udyam_number}</span>
+                  <div className="a-flex-center a-gap-2 a-mt-1">
+                    <Switch on={r.udyam_verified} disabled={busy} label="Udyam verified" onToggle={() => patch({ udyam_verified: !r.udyam_verified }, r.udyam_verified ? 'Udyam marked unverified' : 'Udyam marked verified')} />
+                    <span className="a-text-sm">{r.udyam_verified ? <><BadgeCheck size={14} /> Verified</> : 'Not verified yet'}</span>
+                  </div>
+                </ViewRow>
+              )}
               <ViewRow label="Applied">{fmtStamp(r.created_at)}</ViewRow>
               <ViewRow label="Last reviewed" empty={!r.reviewed_at}>{fmtStamp(r.reviewed_at)} · {r.reviewed_by_name}</ViewRow>
               <div className="a-field a-mt-1">
@@ -172,6 +205,10 @@ export default function Applicants() {
 
   const events = useResource('/admin/events?limit=100&sort=start_date&order=desc')
   const categories = useResource('/public/categories')
+  const bookingForm = useResource('/public/forms/vendor_registration')
+  const formField = key => bookingForm.data?.fields?.find(f => f.key === key)
+  const natures = formField('nature_of_business')?.options ?? []
+  const phoneRequired = formField('phone') ? formField('phone').enabled !== false && formField('phone').required : true
   const { data, meta, loading, error, refetch } = useList('/admin/registrations', {
     page, limit, search: debounced, event, status, quota, district, sort: sort.key, order: sort.order,
   })
@@ -190,7 +227,7 @@ export default function Applicants() {
 
   async function addApplicant(e) {
     e.preventDefault()
-    const errs = validateNew(form)
+    const errs = validateNew(form, { phoneRequired })
     if (Object.keys(errs).length) {
       setErrors(errs)
       return
@@ -200,8 +237,11 @@ export default function Applicants() {
         const res = await api.post('/admin/registrations', {
           ...form,
           event_id: Number(form.event_id),
-          category_id: Number(form.category_id),
+          product_categories: form.product_categories.map(Number),
+          aadhaar: digitsOnly(form.aadhaar),
+          phone: normalizePhone(form.phone),
           udyam_number: normalizeUdyam(form.udyam_number),
+          caste_name: EWS_ELIGIBLE.includes(form.caste_category) ? form.caste_name.trim() : '',
         })
         toast.show(`Added ${res.data.reference_no} (${REG_STATUS[res.data.status].label})`, 'ok')
         setAdding(false)
@@ -243,7 +283,16 @@ export default function Applicants() {
     { key: 'event_id', label: 'Event', render: (_, r) => <span className="a-text-sm">{r.event_title_en || r.event_title_mr}{isManager ? '' : ` · ${r.district_name_en}`}</span> },
     { key: 'quota_type', label: 'Stall', render: v => QUOTA_LABEL[v] },
     { key: 'aadhaar_masked', label: 'Aadhaar', render: v => <span className="pt-mono a-text-sm">{v}</span> },
-    { key: 'udyam_verified', label: 'Udyam', render: v => <Badge tone={v ? 'ok' : 'neutral'}>{v ? 'Verified' : 'Unverified'}</Badge> },
+    {
+      key: 'caste_category',
+      label: 'Category',
+      render: (v, r) => (
+        <span className="a-flex-center a-gap-1">
+          {CASTE_LABEL[v] ?? v}
+          {r.files?.caste_certificate && <FileText size={14} aria-label="Caste certificate uploaded" />}
+        </span>
+      ),
+    },
     { key: 'status', label: 'Status', sortable: true, render: v => <RegBadge status={v} /> },
     { key: 'created_at', label: 'Applied', sortable: true, render: v => <span className="a-text-sm">{fmtStamp(v)}</span> },
   ]
@@ -326,7 +375,7 @@ export default function Applicants() {
       >
         <form id="new-applicant" className="a-form-section" onSubmit={addApplicant} noValidate>
           <p className="a-field-note" style={{ marginTop: 0 }}>
-            For applicants you have verified in person — typically a sponsor’s nominee for a Sponsored stall. No OTP is sent.
+            For applicants you have verified in person — typically a sponsor’s nominee for a Sponsored stall. Check their documents offline.
           </p>
           <div className="a-form-grid a-form-grid-2">
             {field('event_id', 'Event', (
@@ -342,23 +391,41 @@ export default function Applicants() {
             ))}
             {field('name', 'Full name', input('name', { maxLength: 100 }))}
             {field('business_name', 'Business name', input('business_name', { maxLength: 150 }))}
-            {field('nature_of_business', 'Nature of business', input('nature_of_business', { maxLength: 200 }))}
-            {field('category_id', 'Product category', (
-              <select id="na-category_id" className="a-input" value={form.category_id} onChange={e => setF('category_id', e.target.value)}>
-                <option value="">Choose a category</option>
-                {(categories.data || []).map(c => <option key={c.id} value={c.id}>{c.name_en || c.name_mr}</option>)}
+            {field('nature_of_business', 'Nature of business', (
+              <select id="na-nature_of_business" className="a-input" value={form.nature_of_business} onChange={e => setF('nature_of_business', e.target.value)}>
+                <option value="">Choose</option>
+                {natures.map(o => <option key={o.value} value={o.value}>{o.label_en || o.label_mr}</option>)}
               </select>
             ))}
-            {field('aadhaar', 'Aadhaar number', input('aadhaar', { inputMode: 'numeric', maxLength: 14, autoComplete: 'off' }))}
-            {field('udyam_number', 'Udyam Registration Number', input('udyam_number', { maxLength: 24, placeholder: 'UDYAM-MH-00-0000000' }))}
+            {field('aadhaar', 'Aadhaar number', input('aadhaar', { inputMode: 'numeric', maxLength: 12, autoComplete: 'off', onChange: e => setF('aadhaar', digitsOnly(e.target.value).slice(0, 12)) }))}
             {field('caste_category', 'Caste category', (
               <select id="na-caste_category" className="a-input" value={form.caste_category} onChange={e => setF('caste_category', e.target.value)}>
                 {Object.entries(CASTE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             ))}
-            {field('phone', 'Mobile number', input('phone', { type: 'tel', maxLength: 14 }))}
+            {EWS_ELIGIBLE.includes(form.caste_category) && field('caste_name', 'Caste name', input('caste_name', { maxLength: 100 }))}
+            {field('phone', 'Mobile number', input('phone', { type: 'tel', maxLength: 14 }), phoneRequired)}
+            {field('udyam_number', 'Udyam Registration Number', input('udyam_number', { maxLength: 24, placeholder: 'UDYAM-MH-00-0000000' }), false)}
             {field('email', 'Email', input('email', { type: 'email', maxLength: 160 }), false)}
           </div>
+          <fieldset className={`pt-fieldset ${errors.product_categories ? 'has-error' : ''}`} aria-describedby={errors.product_categories ? 'na-cats-error' : undefined}>
+            <legend className="a-label-required">Product categories</legend>
+            <div className="pt-checks">
+              {(categories.data || []).map(c => (
+                <label key={c.id} className="a-flex-center a-gap-1">
+                  <input
+                    type="checkbox"
+                    checked={form.product_categories.includes(String(c.id))}
+                    onChange={e => setF('product_categories', e.target.checked
+                      ? [...form.product_categories, String(c.id)]
+                      : form.product_categories.filter(x => x !== String(c.id)))}
+                  />
+                  {c.name_en || c.name_mr}
+                </label>
+              ))}
+            </div>
+            {errors.product_categories && <span className="a-field-error" id="na-cats-error">{errors.product_categories}</span>}
+          </fieldset>
           {field('dm_notes', 'Notes', <textarea id="na-dm_notes" className="a-input a-textarea" rows={2} maxLength={2000} value={form.dm_notes} onChange={e => setF('dm_notes', e.target.value)} />, false)}
         </form>
       </Modal>

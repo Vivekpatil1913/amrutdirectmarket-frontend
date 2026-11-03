@@ -1,29 +1,34 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { fetchThetBajar } from '../services/thet'
 import { useLanguage } from '../i18n/LanguageContext'
 import { localize } from './SiteContent'
 
-// Live Thet Bajar Peth data for the home page (events, counts, districts,
-// sponsors). Unlike the CMS content it is not cached: availability changes
-// by the minute, so a stale copy would mislead.
+// Live Bajar Peth data for the home page (statistics, event highlights,
+// upcoming events, districts, sponsors). Unlike the CMS content it is not
+// cached: availability changes by the minute, so a stale copy would mislead.
 const ThetContext = createContext(null)
 
-const EMPTY = { stats: null, events: [], districts: [], sponsors: [] }
+const EMPTY = { stats: null, highlights: [], events: [], districts: [], sponsors: [] }
 
 export function ThetBajarProvider({ children }) {
   const [state, setState] = useState({ data: EMPTY, status: 'loading' })
 
-  useEffect(() => {
-    const ctrl = new AbortController()
-    fetchThetBajar(ctrl.signal)
+  const load = useCallback(signal =>
+    fetchThetBajar(signal)
       .then(data => setState({ data: { ...EMPTY, ...data }, status: 'ready' }))
       .catch(err => {
-        if (err.name !== 'AbortError') setState(s => ({ ...s, status: 'error' }))
-      })
-    return () => ctrl.abort()
-  }, [])
+        if (err.name !== 'AbortError') setState(s => ({ ...s, status: s.status === 'ready' ? 'ready' : 'error' }))
+      }), [])
 
-  return <ThetContext.Provider value={state}>{children}</ThetContext.Provider>
+  useEffect(() => {
+    const ctrl = new AbortController()
+    load(ctrl.signal)
+    return () => ctrl.abort()
+  }, [load])
+
+  // Re-fetched after a booking so the cards show the new stall counts.
+  const value = useMemo(() => ({ ...state, reload: () => load() }), [state, load])
+  return <ThetContext.Provider value={value}>{children}</ThetContext.Provider>
 }
 
 // The data, localised for the active language.
@@ -34,7 +39,9 @@ export function useThetBajar() {
   return useMemo(
     () => ({
       status: ctx.status,
+      reload: ctx.reload,
       stats: ctx.data.stats,
+      highlights: ctx.data.highlights.map(e => localize(e, lang)),
       events: ctx.data.events.map(e => localize(e, lang)),
       districts: ctx.data.districts.map(d => localize(d, lang)),
       sponsors: ctx.data.sponsors.map(s => localize(s, lang)),

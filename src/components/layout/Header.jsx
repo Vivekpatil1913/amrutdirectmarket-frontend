@@ -161,12 +161,6 @@ export default function Header() {
 
           <div className="site-header__actions">
             <LanguageSwitch />
-            {settings.header_cta && (
-              <a href="/#register" className="btn btn--primary btn--sm site-header__cta" onClick={e => onNav(e, 'register')}>
-                {settings.header_cta}
-                <Icon name="arrowRight" size={15} />
-              </a>
-            )}
             <button
               type="button"
               className="icon-btn menu-toggle"
@@ -193,11 +187,6 @@ export default function Header() {
               ))}
             </ul>
             <div className="mobile-menu__foot">
-              {settings.header_cta && (
-                <a href="/#register" className="btn btn--primary" onClick={e => onNav(e, 'register')}>
-                  {settings.header_cta}
-                </a>
-              )}
               {contact.phone && (
                 <a className="mobile-menu__admin" href={`tel:${contact.phone}`}>
                   <Icon name="phone" size={16} />

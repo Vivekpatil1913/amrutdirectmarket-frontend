@@ -1,32 +1,62 @@
+import Icon from '../ui/Icon'
 import { mediaUrl } from '../../services/config'
 import { useLanguage } from '../../i18n/LanguageContext'
-import { useCollection } from '../../content/SiteContent'
+import { useThetBajar } from '../../content/ThetBajarData'
+import { fmtDateRange, publicAvailability } from './format'
 import produceImage from '../../assets/market-produce.jpg'
 import spicesImage from '../../assets/market-spices.jpg'
 import './thet.css'
 
 const FALLBACKS = [produceImage, spicesImage]
 
-// The two stories marked "featured" in the CMS, as wide image banners.
+// Top highlights of the latest two events: one long horizontal card holding
+// a highlight banner per event (photo, district, dates, stalls, participants,
+// sponsor and what the district wrote about it).
 export default function HighlightBanners() {
-  const { t } = useLanguage()
-  const featured = useCollection('successStories').filter(s => s.is_featured).slice(0, 2)
-  if (!featured.length) return null
+  const { t, num, lang } = useLanguage()
+  const { highlights } = useThetBajar()
+  const ui = t.tbp.highlights
+  const latest = highlights.slice(0, 2)
+  if (!latest.length) return null
 
   return (
-    <section className="tb-banners" aria-label={t.tbp.stories.featured}>
-      <div className="container tb-banners__grid">
-        {featured.map((s, i) => (
-          <article key={s.id} className="tb-banner" data-reveal style={{ '--d': i }}>
-            <img src={s.image ? mediaUrl(s.image) : FALLBACKS[i]} alt="" loading="lazy" />
-            <div className="tb-banner__shade" aria-hidden="true" />
-            <div className="tb-banner__copy">
-              <span className="tb-banner__tag">{t.tbp.stories.featured}</span>
-              <h3>{s.title}</h3>
-              {(s.person || s.place) && <p>{[s.person, s.place].filter(Boolean).join(' · ')}</p>}
-            </div>
-          </article>
-        ))}
+    <section id="highlights" className="section tb-highlights" aria-labelledby="highlights-title">
+      <div className="container">
+        <header className="section__head" data-reveal>
+          <p className="eyebrow">
+            <span className="eyebrow__dot" aria-hidden="true" />
+            {ui.badge}
+          </p>
+          <h2 id="highlights-title" className="section__title">{ui.title}</h2>
+        </header>
+
+        <div className="tb-hlcard" data-reveal>
+          {latest.map((e, i) => {
+            const { total } = publicAvailability(e.quotas)
+            const stalls = total + (e.quotas?.sponsored?.total ?? 0)
+            return (
+              <article key={e.id} className="tb-banner" aria-labelledby={`hl-${e.id}`}>
+                <img src={e.cover_url ? mediaUrl(e.cover_url) : FALLBACKS[i % 2]} alt="" loading="lazy" />
+                <div className="tb-banner__shade" aria-hidden="true" />
+                <div className="tb-banner__copy">
+                  <span className="tb-banner__tag">{i === 0 ? ui.latest : ui.previous}</span>
+                  <h3 id={`hl-${e.id}`}>{e.title}</h3>
+                  <p>
+                    <Icon name="mapPin" size={15} /> {[e.city, e.district_name].filter(Boolean).filter((v, j, a) => a.indexOf(v) === j).join(', ')}
+                    {' · '}
+                    <Icon name="calendar" size={15} /> {fmtDateRange(e.start_date, e.end_date, lang)}
+                  </p>
+                  {e.description && <p className="tb-banner__text">{e.description}</p>}
+                  <ul className="tb-banner__stats">
+                    {stalls > 0 && <li><Icon name="store" size={15} /> {ui.stalls(num(stalls))}</li>}
+                    <li><Icon name="users" size={15} /> {ui.participants(num(e.participants ?? 0))}</li>
+                    {e.sponsor_name && <li><Icon name="sparkle" size={15} /> {ui.sponsor}: {e.sponsor_name}</li>}
+                  </ul>
+                </div>
+              </article>
+            )
+          })}
+        </div>
       </div>
     </section>
   )

@@ -4,7 +4,7 @@ export async function call(path, options = {}) {
   let res
   try {
     res = await fetch(`${API_BASE}${path}`, {
-      headers: { Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { Accept: 'application/json', ...(typeof options.body === 'string' ? { 'Content-Type': 'application/json' } : {}) },
       ...options,
     })
   } catch {

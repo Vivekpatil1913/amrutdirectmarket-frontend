@@ -21,6 +21,12 @@ export const EVENT_STATUS = {
   cancelled: { label: 'Cancelled', tone: 'bad' },
 }
 
+export const APPROVAL = {
+  pending: { label: 'Awaiting approval', tone: 'warn' },
+  approved: { label: 'Approved', tone: 'ok' },
+  rejected: { label: 'Rejected', tone: 'bad' },
+}
+
 export const PHASE = {
   upcoming: { label: 'Upcoming', tone: 'info' },
   live: { label: 'Live', tone: 'ok' },
@@ -36,14 +42,24 @@ export const EWS_ELIGIBLE = ['ews', 'obc', 'sc', 'st', 'vjnt', 'sbc']
 
 export const TIER_LABEL = { title: 'Title sponsor', gold: 'Gold', silver: 'Silver', partner: 'Partner' }
 
+// Form builder field types, in the order the type picker lists them.
 export const FIELD_TYPE_LABEL = {
-  text: 'Short text',
-  textarea: 'Long text',
+  text: 'Text input',
+  email: 'Email',
+  phone: 'Phone',
   number: 'Number',
-  select: 'Dropdown',
-  checkbox: 'Checkbox',
+  pan: 'PAN number',
   date: 'Date',
+  textarea: 'Text area',
+  select: 'Dropdown',
+  radio: 'Radio buttons',
+  checkbox: 'Checkbox',
+  file: 'File upload',
+  password: 'Password',
+  url: 'Link',
 }
+// Types whose answers come from a list of options (checkbox: a group when it has options).
+export const OPTION_TYPES = ['select', 'radio', 'checkbox']
 
 export const eventTitle = e => e?.title_en || e?.title_mr || (e?.id ? `Event #${e.id}` : '')
 export const districtName = d => d?.name_en || d?.name_mr || ''

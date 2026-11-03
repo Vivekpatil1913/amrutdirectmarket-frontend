@@ -26,6 +26,7 @@ const PortalEvents = lazy(() => import('./pages/portal/Events.jsx'))
 const Applicants = lazy(() => import('./pages/portal/Applicants.jsx'))
 const Sponsors = lazy(() => import('./pages/portal/Sponsors.jsx'))
 const SponsorQueue = lazy(() => import('./pages/portal/SponsorQueue.jsx'))
+const EventApprovals = lazy(() => import('./pages/portal/EventApprovals.jsx'))
 const EventMedia = lazy(() => import('./pages/portal/EventMedia.jsx'))
 const Analytics = lazy(() => import('./pages/portal/Analytics.jsx'))
 const FormBuilder = lazy(() => import('./pages/portal/FormBuilder.jsx'))
@@ -87,6 +88,7 @@ export default function AdminApp() {
                 <Route path="media" element={<EventMedia />} />
                 <Route path="analytics" element={<Analytics />} />
                 <Route element={<PortalRoutes role="superadmin" />}>
+                  <Route path="event-approvals" element={<EventApprovals />} />
                   <Route path="moderation" element={<SponsorQueue />} />
                   <Route path="form-builder" element={<FormBuilder />} />
                   <Route path="districts" element={<Districts />} />

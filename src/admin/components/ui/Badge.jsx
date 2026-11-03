@@ -11,12 +11,13 @@ export function Badge({ tone = "neutral", children }) {
   return <span className={`a-badge ${toneMap[tone] || "a-badge-neutral"}`}>{children}</span>;
 }
 
-export function Switch({ on, onToggle, disabled }) {
+export function Switch({ on, onToggle, disabled, label }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
+      aria-label={label}
       className={`a-switch-track ${on ? "on" : ""}`}
       onClick={onToggle}
       disabled={disabled}

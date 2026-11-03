@@ -11,31 +11,52 @@ import { Badge, Switch } from '../../components/ui/Badge.jsx'
 import { PortalImageField } from '../../components/ui/PortalImageField.jsx'
 import { useToast } from '../../components/ui/Toast.jsx'
 import { PageHeader, Tabs } from '../../components/ui/ViewRow.jsx'
-import { dateRange, districtName, EVENT_STATUS, eventTitle, PHASE, QUOTA_LABEL, QUOTA_TYPES, stallTotals } from '../../lib/portal.js'
+import {
+  APPROVAL, dateRange, districtName, EVENT_STATUS, eventTitle, PHASE, QUOTA_LABEL, QUOTA_TYPES, stallTotals,
+} from '../../lib/portal.js'
 
 const today = () => new Date().toISOString().slice(0, 10)
+const NO_IMAGE = { media_id: null, url: '' }
 const EMPTY = {
   district_id: '', title_mr: '', title_en: '', description_mr: '', description_en: '', venue_mr: '', venue_en: '',
-  start_date: '', end_date: '', status: 'draft', registration_open: true, cover: { media_id: null, url: '' },
-  quotas: { general: 0, ews: 0, sponsored: 0 },
+  city_mr: '', city_en: '', start_date: '', end_date: '', event_time: '', venue_map_link: '', contact_phone: '',
+  sponsor_name: '', sponsor_logo: NO_IMAGE, total_stalls: '', ews: 0, sponsored: 0,
+  status: 'published', registration_open: true, cover: NO_IMAGE,
 }
 
-// Mirrors the server's event rules (backend events.service.js).
+const isWhole = v => v !== '' && Number.isInteger(Number(v)) && Number(v) >= 0
+const isHttpUrl = v => {
+  try {
+    return ['http:', 'https:'].includes(new URL(v).protocol)
+  } catch {
+    return false
+  }
+}
+
+// Mirrors the server's "Create Event (Bajar Peth)" rules (backend events.service.js).
 export function validateEvent(form, { needDistrict }) {
   const e = {}
   if (needDistrict && !form.district_id) e.district_id = 'Choose the district'
-  if (!form.title_mr.trim()) e.title_mr = 'Marathi title is required'
-  if (!form.venue_mr.trim()) e.venue_mr = 'Venue is required'
-  if (!form.start_date) e.start_date = 'Start date is required'
-  if (!form.end_date) e.end_date = 'End date is required'
-  else if (form.start_date && form.end_date < form.start_date) e.end_date = 'End date cannot be before the start date'
-  for (const q of QUOTA_TYPES) {
-    const n = Number(form.quotas[q])
-    if (!Number.isInteger(n) || n < 0) e[`quotas.${q}`] = 'Enter a whole number of stalls (0 or more)'
+  if (!form.title_mr.trim()) e.title_mr = 'Event name is required'
+  if (!form.start_date) e.start_date = 'From date is required'
+  if (!form.end_date) e.end_date = 'To date is required'
+  else if (form.start_date && form.end_date < form.start_date) e.end_date = 'The to date cannot be before the from date'
+  if (!form.venue_mr.trim()) e.venue_mr = 'Event venue is required'
+  if (!form.venue_map_link.trim()) e.venue_map_link = 'Venue map link is required'
+  else if (!isHttpUrl(form.venue_map_link.trim())) e.venue_map_link = 'Enter a valid http(s) link'
+  if (!isWhole(form.total_stalls) || Number(form.total_stalls) < 1) e.total_stalls = 'Enter the number of stalls (at least 1)'
+  for (const q of ['ews', 'sponsored']) if (!isWhole(form[q])) e[`quotas.${q}`] = 'Enter a whole number (0 or more)'
+  if (!e.total_stalls && !e['quotas.ews'] && !e['quotas.sponsored'] && Number(form.ews) + Number(form.sponsored) > Number(form.total_stalls)) {
+    e['quotas.ews'] = 'Reserved and sponsored stalls cannot exceed the stall availability'
   }
+  if (!form.event_time.trim()) e.event_time = 'Time of event is required'
+  if (!/^[6-9]\d{9}$/.test(form.contact_phone.replace(/[\s-]/g, '').replace(/^\+91/, ''))) e.contact_phone = 'Enter a valid 10-digit mobile number'
   return e
 }
 
+// "Create Event (Bajar Peth)": district managers create their district's
+// events, which reach the website once a super admin approves them; super
+// admins manage every district's events (theirs need no approval).
 export default function Events() {
   const toast = useToast()
   const { isManager } = useAdminAuth()
@@ -46,7 +67,7 @@ export default function Events() {
   const [limit, setLimit] = useState(10)
   const [search, setSearch] = useState('')
   const [phase, setPhase] = useState('')
-  const [status, setStatus] = useState('')
+  const [approval, setApproval] = useState('')
   const [district, setDistrict] = useState('')
   const [sort, setSort] = useState({ key: 'start_date', order: 'desc' })
   const [formOpen, setFormOpen] = useState(false)
@@ -59,16 +80,12 @@ export default function Events() {
   const trash = tab === 'trash'
 
   const { data, meta, loading, error, refetch } = useList('/admin/events', {
-    page, limit, search: debounced, phase, status, district, sort: sort.key, order: sort.order, trash: trash ? 'true' : '',
+    page, limit, search: debounced, phase, approval, district, sort: sort.key, order: sort.order, trash: trash ? 'true' : '',
   })
 
   const set = (k, v) => {
     setForm(f => ({ ...f, [k]: v }))
-    setErrors(e => ({ ...e, [k]: undefined }))
-  }
-  const setQuota = (q, v) => {
-    setForm(f => ({ ...f, quotas: { ...f.quotas, [q]: v } }))
-    setErrors(e => ({ ...e, [`quotas.${q}`]: undefined }))
+    setErrors(e => ({ ...e, [k]: undefined, ...(k === 'ews' || k === 'sponsored' ? { [`quotas.${k}`]: undefined } : {}) }))
   }
 
   function openNew() {
@@ -89,12 +106,16 @@ export default function Events() {
 
   function openEdit(row) {
     setEditing(row)
+    const total = q => row.quotas?.[q]?.total ?? 0
     setForm({
       district_id: row.district_id, title_mr: row.title_mr, title_en: row.title_en,
       description_mr: row.description_mr, description_en: row.description_en, venue_mr: row.venue_mr, venue_en: row.venue_en,
-      start_date: row.start_date, end_date: row.end_date, status: row.status, registration_open: row.registration_open,
+      city_mr: row.city_mr, city_en: row.city_en, start_date: row.start_date, end_date: row.end_date, event_time: row.event_time,
+      venue_map_link: row.venue_map_link, contact_phone: row.contact_phone, sponsor_name: row.sponsor_name,
+      sponsor_logo: { media_id: row.sponsor_logo_media_id, url: row.sponsor_logo_url || '' },
+      total_stalls: String(QUOTA_TYPES.reduce((n, q) => n + total(q), 0)), ews: total('ews'), sponsored: total('sponsored'),
+      status: row.status, registration_open: row.registration_open,
       cover: { media_id: row.cover_media_id, url: row.cover_url || '' },
-      quotas: Object.fromEntries(QUOTA_TYPES.map(q => [q, row.quotas?.[q]?.total ?? 0])),
     })
     setErrors({})
     setFormOpen(true)
@@ -107,18 +128,23 @@ export default function Events() {
       setErrors(errs)
       return
     }
-    const { cover, ...rest } = form
+    const { cover, sponsor_logo, ews, sponsored, ...rest } = form
     const body = {
       ...rest,
       district_id: isManager ? null : Number(form.district_id),
       cover_media_id: cover.media_id,
-      quotas: Object.fromEntries(QUOTA_TYPES.map(q => [q, Number(form.quotas[q])])),
+      sponsor_logo_media_id: sponsor_logo.media_id,
+      total_stalls: Number(form.total_stalls),
+      quotas: { ews: Number(ews), sponsored: Number(sponsored) },
     }
     await mutate(async () => {
       try {
         if (editing) await api.put(`/admin/events/${editing.id}`, body)
         else await api.post('/admin/events', body)
-        toast.show(editing ? 'Event updated' : 'Event created', 'ok')
+        toast.show(
+          isManager ? 'Event sent to the super admin for approval' : editing ? 'Event updated' : 'Event created',
+          'ok'
+        )
         setFormOpen(false)
         refetch()
       } catch (err) {
@@ -163,11 +189,33 @@ export default function Events() {
       render: (_, r) => (
         <>
           <span className="td-bold">{eventTitle(r)}</span>
-          <span className="a-row-sub">{r.venue_en || r.venue_mr}{isManager ? '' : ` · ${r.district_name_en}`}</span>
+          <span className="a-row-sub">
+            {[r.venue_en || r.venue_mr, r.city_en || r.city_mr, isManager ? '' : r.district_name_en].filter(Boolean).join(' · ')}
+          </span>
         </>
       ),
     },
-    { key: 'start_date', label: 'Dates', sortable: true, render: (_, r) => <span className="a-text-sm">{dateRange(r.start_date, r.end_date)}</span> },
+    {
+      key: 'start_date',
+      label: 'Dates',
+      sortable: true,
+      render: (_, r) => (
+        <>
+          <span className="a-text-sm">{dateRange(r.start_date, r.end_date)}</span>
+          {r.event_time && <span className="a-row-sub">{r.event_time}</span>}
+        </>
+      ),
+    },
+    {
+      key: 'approval_status',
+      label: 'Approval',
+      render: (v, r) => (
+        <>
+          <Badge tone={APPROVAL[v].tone}>{APPROVAL[v].label}</Badge>
+          {v === 'rejected' && r.review_note && <span className="a-row-sub td-truncate" title={r.review_note}>{r.review_note}</span>}
+        </>
+      ),
+    },
     {
       key: 'phase',
       label: 'Status',
@@ -195,12 +243,16 @@ export default function Events() {
   ]
 
   const held = q => (editing ? (editing.quotas?.[q]?.total ?? 0) - (editing.quotas?.[q]?.available ?? 0) : 0)
+  const general = Math.max(0, Number(form.total_stalls || 0) - Number(form.ews || 0) - Number(form.sponsored || 0))
+  const title = isManager ? 'Create Event (Bajar Peth)' : 'Events & Stall Inventory'
 
   return (
     <>
       <PageHeader
-        title="Events & Stall Inventory"
-        desc={isManager ? `Exhibitions in ${districtName(myDistrict)} and their General, EWS and Sponsored stall quotas.` : 'Exhibitions in every district and their stall quotas.'}
+        title={title}
+        desc={isManager
+          ? `Create the Bajar Peth events of ${districtName(myDistrict)}. A new or edited event appears on the website for stall bookings once a super admin approves it.`
+          : 'Bajar Peth events in every district, their approval and stall availability.'}
       />
       <Tabs value={tab} onChange={v => { setTab(v); setPage(1) }} tabs={[{ value: 'active', label: 'Events' }, { value: 'trash', label: 'Deleted' }]} />
       <DataTable
@@ -219,15 +271,15 @@ export default function Events() {
           <>
             <div className="a-search-wrap">
               <Search className="a-search-icon" size={16} />
-              <input className="a-search" placeholder="Search title or venue…" value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} aria-label="Search" />
+              <input className="a-search" placeholder="Search name or venue…" value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} aria-label="Search" />
             </div>
+            <select className="a-select" value={approval} onChange={e => { setApproval(e.target.value); setPage(1) }} aria-label="Filter by approval">
+              <option value="">Any approval</option>
+              {Object.entries(APPROVAL).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </select>
             <select className="a-select" value={phase} onChange={e => { setPhase(e.target.value); setPage(1) }} aria-label="Filter by phase">
               <option value="">Any time</option>
               {Object.entries(PHASE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </select>
-            <select className="a-select" value={status} onChange={e => { setStatus(e.target.value); setPage(1) }} aria-label="Filter by status">
-              <option value="">All statuses</option>
-              {Object.entries(EVENT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
             {!isManager && (
               <select className="a-select" value={district} onChange={e => { setDistrict(e.target.value); setPage(1) }} aria-label="Filter by district">
@@ -237,7 +289,7 @@ export default function Events() {
             )}
             <div className="a-toolbar-right">
               <button type="button" className="a-btn a-btn-ghost" onClick={refetch}><RefreshCw size={16} /> Refresh</button>
-              {!trash && <button type="button" className="a-btn a-btn-primary" onClick={openNew}><Plus size={16} /> New event</button>}
+              {!trash && <button type="button" className="a-btn a-btn-primary" onClick={openNew}><Plus size={16} /> Create event</button>}
             </div>
           </>
         }
@@ -255,53 +307,76 @@ export default function Events() {
         open={formOpen}
         size="lg"
         onClose={() => !saving && setFormOpen(false)}
-        title={editing ? `Edit ${eventTitle(editing)}` : 'New event'}
+        title={editing ? `Edit ${eventTitle(editing)}` : 'Create Event (Bajar Peth)'}
         footer={
           <>
             <button type="button" className="a-btn a-btn-ghost" onClick={() => setFormOpen(false)} disabled={saving}>Cancel</button>
-            <button type="submit" form="event-form" className="a-btn a-btn-primary" disabled={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Create event'}</button>
+            <button type="submit" form="event-form" className="a-btn a-btn-primary" disabled={saving}>
+              {saving ? 'Saving…' : isManager ? 'Submit for approval' : editing ? 'Save changes' : 'Create event'}
+            </button>
           </>
         }
       >
         <form id="event-form" className="a-form-section" onSubmit={save} noValidate>
-          {!isManager && field('district_id', 'District', (
-            <select id="ev-district_id" className="a-input" value={form.district_id} onChange={e => set('district_id', e.target.value)}>
-              <option value="">Choose a district</option>
-              {districts.filter(d => d.is_active).map(d => <option key={d.id} value={d.id}>{d.name_en}</option>)}
-            </select>
-          ), { required: true })}
+          {isManager && editing?.approval_status === 'approved' && (
+            <p className="a-notice a-notice-warn">Saving changes sends this event back for approval; it leaves the website until a super admin approves it again. Bookings already made are kept.</p>
+          )}
+          {editing?.approval_status === 'rejected' && editing.review_note && (
+            <p className="a-notice a-notice-bad">Rejected: {editing.review_note}</p>
+          )}
           <div className="a-form-grid a-form-grid-2">
-            {field('title_mr', 'Title (Marathi)', text('title_mr', { maxLength: 160 }), { required: true })}
-            {field('title_en', 'Title (English)', text('title_en', { maxLength: 160 }))}
-            {field('venue_mr', 'Venue (Marathi)', text('venue_mr', { maxLength: 200 }), { required: true })}
-            {field('venue_en', 'Venue (English)', text('venue_en', { maxLength: 200 }))}
-            {field('start_date', 'Start date', text('start_date', { type: 'date' }), { required: true })}
-            {field('end_date', 'End date', text('end_date', { type: 'date', min: form.start_date || undefined }), { required: true })}
+            {field('title_mr', 'Event name (Marathi)', text('title_mr', { maxLength: 160 }), { required: true })}
+            {field('title_en', 'Event name (English)', text('title_en', { maxLength: 160 }))}
+            {field('start_date', 'From date', text('start_date', { type: 'date' }), { required: true })}
+            {field('end_date', 'To date', text('end_date', { type: 'date', min: form.start_date || undefined }), { required: true })}
+            {field('venue_mr', 'Event venue (Marathi)', text('venue_mr', { maxLength: 200 }), { required: true })}
+            {field('venue_en', 'Event venue (English)', text('venue_en', { maxLength: 200 }))}
+            {isManager
+              ? field('district_id', 'District name', <input id="ev-district_id" className="a-input" value={districtName(myDistrict)} readOnly />, { required: true, note: 'Your district' })
+              : field('district_id', 'District name', (
+                <select id="ev-district_id" className="a-input" value={form.district_id} onChange={e => set('district_id', e.target.value)}>
+                  <option value="">Choose a district</option>
+                  {districts.filter(d => d.is_active).map(d => <option key={d.id} value={d.id}>{d.name_en}</option>)}
+                </select>
+              ), { required: true })}
+            {field('city_mr', 'City / taluka', text('city_mr', { maxLength: 100 }), { note: 'Shown on the event card' })}
+            {field('venue_map_link', 'Venue map link', text('venue_map_link', { type: 'url', maxLength: 500, placeholder: 'https://maps.google.com/…' }), { required: true })}
+            {field('event_time', 'Time of event', text('event_time', { maxLength: 80, placeholder: 'e.g. 10:00 AM – 8:00 PM' }), { required: true })}
+            {field('contact_phone', 'Mobile number', text('contact_phone', { type: 'tel', inputMode: 'numeric', maxLength: 14 }), { required: true, note: 'Contact for stall enquiries' })}
+            {field('sponsor_name', 'Sponsor name', text('sponsor_name', { maxLength: 150 }))}
           </div>
-          {field('description_mr', 'Description (Marathi)', <textarea id="ev-description_mr" className="a-input a-textarea" rows={3} maxLength={2000} value={form.description_mr} onChange={e => set('description_mr', e.target.value)} />)}
-          {field('description_en', 'Description (English)', <textarea id="ev-description_en" className="a-input a-textarea" rows={3} maxLength={2000} value={form.description_en} onChange={e => set('description_en', e.target.value)} />)}
+
+          <div className="a-form-grid a-form-grid-2">
+            <PortalImageField id="ev-sponsor_logo" label="Sponsor logo" value={form.sponsor_logo} onChange={v => set('sponsor_logo', v)} error={errors.sponsor_logo_media_id} hint="Shown in the sponsors marquee once the event is approved." />
+            <PortalImageField id="ev-cover" label="Upload event photo" value={form.cover} onChange={v => set('cover', v)} error={errors.cover_media_id} hint="Shown on the event highlights and booking popup." />
+          </div>
 
           <fieldset className="pt-fieldset">
-            <legend>Stall inventory quotas</legend>
-            <p className="a-field-note" style={{ marginTop: 0 }}>
-              Public applicants book General or EWS stalls; Sponsored stalls are allocated from the Applicants page.
-              A quota cannot go below the stalls already allocated; raising it moves waitlisted applicants in.
-            </p>
+            <legend>Stall availability</legend>
             <div className="a-form-grid a-form-grid-3">
-              {QUOTA_TYPES.map(q => field(`quotas.${q}`, QUOTA_LABEL[q], (
-                <input id={`ev-quotas.${q}`} type="number" min={held(q)} max={10000} className="a-input" value={form.quotas[q]} onChange={e => setQuota(q, e.target.value)} />
-              ), { note: editing ? `${held(q)} allocated` : undefined }))}
+              {field('total_stalls', 'Stall availability', (
+                <input id="ev-total_stalls" type="number" min={1} max={10000} className="a-input" value={form.total_stalls} onChange={e => set('total_stalls', e.target.value)} />
+              ), { required: true, note: `${general} general stall(s)${editing ? ` · ${held('general')} booked` : ''}` })}
+              {field('quotas.ews', `of which ${QUOTA_LABEL.ews}`, (
+                <input id="ev-quotas.ews" type="number" min={held('ews')} max={10000} className="a-input" value={form.ews} onChange={e => set('ews', e.target.value)} />
+              ), { note: editing ? `${held('ews')} booked` : 'For EWS / reserved categories' })}
+              {field('quotas.sponsored', `of which ${QUOTA_LABEL.sponsored}`, (
+                <input id="ev-quotas.sponsored" type="number" min={held('sponsored')} max={10000} className="a-input" value={form.sponsored} onChange={e => set('sponsored', e.target.value)} />
+              ), { note: editing ? `${held('sponsored')} allocated` : 'Allocated from Applicants' })}
             </div>
+            {errors['quotas.general'] && <span className="a-field-error">{errors['quotas.general']}</span>}
+            <p className="a-field-note">The website shows the stalls still free on the event card and counts down with every booking.</p>
           </fieldset>
 
-          <PortalImageField id="ev-cover" label="Cover image" value={form.cover} onChange={v => set('cover', v)} error={errors.cover_media_id} hint="Shown on the event card and booking page." />
+          {field('description_mr', 'Event highlights / description (Marathi)', <textarea id="ev-description_mr" className="a-input a-textarea" rows={3} maxLength={2000} value={form.description_mr} onChange={e => set('description_mr', e.target.value)} />)}
+          {field('description_en', 'Event highlights / description (English)', <textarea id="ev-description_en" className="a-input a-textarea" rows={3} maxLength={2000} value={form.description_en} onChange={e => set('description_en', e.target.value)} />)}
 
           <div className="a-form-grid a-form-grid-2">
             {field('status', 'Status', (
               <select id="ev-status" className="a-input" value={form.status} onChange={e => set('status', e.target.value)}>
                 {Object.entries(EVENT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
               </select>
-            ), { note: 'Only published events appear on the website.' })}
+            ), { note: 'Published and approved events appear on the website.' })}
             <div className="a-field">
               <span className="a-label">Registration</span>
               <div className="a-flex-center a-gap-2">

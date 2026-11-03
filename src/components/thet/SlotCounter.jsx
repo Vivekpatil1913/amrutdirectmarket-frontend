@@ -2,13 +2,15 @@ import Icon from '../ui/Icon'
 import { useLanguage } from '../../i18n/LanguageContext'
 import './thet.css'
 
-// Real-time stall availability for the registration form. At zero free
-// stalls it switches to the "Waitlist / Full" state.
-export default function SlotCounter({ slots }) {
+// Real-time stall availability for the booking form. At zero free stalls it
+// switches to the "Waitlist / Full" state. `compact` lays it out as a strip
+// (inside the booking popup, under its h2).
+export default function SlotCounter({ slots, compact = false }) {
   const { t, num } = useLanguage()
   const ui = t.tbp.book
   if (!slots) return null
   const full = slots.state === 'waitlist'
+  const Title = compact ? 'h3' : 'h2'
 
   const row = (key, q) =>
     q.total > 0 && (
@@ -20,9 +22,9 @@ export default function SlotCounter({ slots }) {
     )
 
   return (
-    <section className={`tb-slots${full ? ' is-full' : ''}`} aria-labelledby="slots-title">
+    <section className={`tb-slots${full ? ' is-full' : ''}${compact ? ' tb-slots--compact' : ''}`} aria-labelledby="slots-title">
       <header className="tb-slots__head">
-        <h2 id="slots-title" className="tb-slots__title">{ui.slotsTitle}</h2>
+        <Title id="slots-title" className="tb-slots__title">{ui.slotsTitle}</Title>
         <span className="tb-live" title={ui.live}>
           <span className="tb-live__dot" aria-hidden="true" />
           {ui.live}

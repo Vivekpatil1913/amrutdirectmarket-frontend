@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
+import { Route, Routes } from 'react-router-dom'
 import { ThetBajarProvider } from '../../content/ThetBajarData'
 import { SiteContentProvider } from '../../content/SiteContent'
 import EventsCounter from './EventsCounter'
@@ -11,6 +12,7 @@ import StoriesCarousel from './StoriesCarousel'
 import HighlightBanners from './HighlightBanners'
 import DistrictMap from './DistrictMap'
 import { mockApi, renderSite } from '../../test/utils'
+import { BOOKING_FIELDS } from '../../test/bookingForm'
 
 // Leaflet replaced by a recorder: markers keep their options and click handler.
 const markers = []
@@ -31,34 +33,40 @@ vi.mock('leaflet', () => {
 
 const event = (id, over = {}) => ({
   id, district_id: 26, title_mr: `प्रदर्शन ${id}`, title_en: `Exhibition ${id}`, venue_mr: 'शिवाजीनगर', venue_en: 'Shivajinagar',
-  start_date: '2026-11-10', end_date: '2026-11-12', phase: 'upcoming', bookable: true,
-  district_name_mr: 'पुणे', district_name_en: 'Pune',
+  city_mr: 'पुणे', city_en: 'Pune City', start_date: '2026-11-10', end_date: '2026-11-12', event_time: '10 AM – 8 PM',
+  venue_map_link: 'https://maps.example.org/x', phase: 'upcoming', bookable: true, participants: 3,
+  district_name_mr: 'पुणे', district_name_en: 'Pune', description_en: '',
   quotas: { general: { total: 4, available: 2 }, ews: { total: 1, available: 1 }, sponsored: { total: 2, available: 2 } },
   ...over,
 })
 
 const DATA = {
-  stats: { total_events: 42, live_events: 1, upcoming_events: 2, districts_covered: 2, vendors: 120 },
+  stats: { total_events: 42, total_participants: 1250, total_visitors: 1000123, live_events: 1, upcoming_events: 2 },
+  highlights: [
+    event(10, { title_en: 'Diwali Bajar', phase: 'completed', bookable: false, sponsor_name: 'Pune Agro Co-op', description_en: 'Record sales' }),
+    event(11, { title_en: 'Monsoon Bajar', phase: 'completed', bookable: false, district_name_en: 'Nashik', city_en: '' }),
+  ],
   events: [
     event(1, { phase: 'live' }),
     event(2, { quotas: { general: { total: 2, available: 0 }, ews: { total: 1, available: 0 } } }),
-    event(3, { district_id: 23, district_name_en: 'Nashik', bookable: false }),
+    event(3, { district_id: 23, district_name_en: 'Nashik', city_en: 'Nashik', bookable: false }),
   ],
   districts: [
-    { id: 26, code: 'pune', name_mr: 'पुणे', name_en: 'Pune', lat: 18.52, lng: 73.85, event_ids: [1, 2] },
-    { id: 23, code: 'nashik', name_mr: 'नाशिक', name_en: 'Nashik', lat: 19.99, lng: 73.78, event_ids: [3] },
-    { id: 1, code: 'akola', name_mr: 'अकोला', name_en: 'Akola', lat: 20.7, lng: 77, event_ids: [] },
+    { id: 26, code: 'pune', name_mr: 'पुणे', name_en: 'Pune', lat: 18.52, lng: 73.85, event_ids: [1, 2], event_count: 5 },
+    { id: 23, code: 'nashik', name_mr: 'नाशिक', name_en: 'Nashik', lat: 19.99, lng: 73.78, event_ids: [3], event_count: 1 },
+    { id: 1, code: 'akola', name_mr: 'अकोला', name_en: 'Akola', lat: 20.7, lng: 77, event_ids: [], event_count: 0 },
   ],
   sponsors: [{ id: 9, name: 'Pune Agro Co-op', tier: 'gold', website: 'https://example.org', logo_url: null }],
 }
 
 const SITE = {
-  sections: {},
+  sections: { hero: { title_mr: 'अमृत पेठ', title_en: 'AMRUT Peth Direct Market' } },
   collections: {
+    categories: [{ id: 3, name_mr: 'अन्न', name_en: 'Processed food' }],
     successStories: [
-      { id: 1, title_mr: 'गोष्ट १', title_en: 'Story one', story_en: 'First', person_en: 'Asha', place_en: 'Pune', image: null, is_featured: true },
-      { id: 2, title_mr: 'गोष्ट २', title_en: 'Story two', story_en: 'Second', image: null, is_featured: true },
-      { id: 3, title_mr: 'गोष्ट ३', title_en: 'Story three', story_en: 'Third', image: null, is_featured: false },
+      { id: 1, title_mr: 'गोष्ट १', title_en: 'Story one', story_en: 'First', person_en: 'Asha', place_en: 'Pune', image: null },
+      { id: 2, title_mr: 'गोष्ट २', title_en: 'Story two', story_en: 'Second', place_en: 'Nashik', image: null },
+      { id: 3, title_mr: 'गोष्ट ३', title_en: 'Story three', story_en: 'Third', image: null },
     ],
   },
 }
@@ -68,53 +76,47 @@ function Page() {
   return (
     <SiteContentProvider>
       <ThetBajarProvider>
-        <EventsCounter />
-        <EventsSection district={district} onClearDistrict={() => setDistrict(null)} />
-        <HighlightBanners />
         <StoriesCarousel />
-        <DistrictMap selected={district} onSelect={setDistrict} />
+        <EventsCounter />
+        <HighlightBanners />
+        <EventsSection district={district} onClearDistrict={() => setDistrict(null)} />
         <SponsorMarquee />
+        <DistrictMap selected={district} onSelect={setDistrict} />
       </ThetBajarProvider>
     </SiteContentProvider>
   )
 }
 
-function setup() {
+function setup({ site = SITE, route = '/' } = {}) {
   markers.splice(0)
-  mockApi({ 'GET /public/thet-bajar': DATA, 'GET /public/site': SITE })
-  renderSite(<Page />)
-  return userEvent.setup()
+  sessionStorage.clear()
+  const calls = mockApi({
+    'GET /public/thet-bajar': DATA,
+    'GET /public/site': site,
+    'POST /public/visits': { total_visitors: 1000124, counted: true },
+    'GET /public/forms/vendor_registration': { key: 'vendor_registration', title: 'Stall booking form', fields: BOOKING_FIELDS },
+    'GET /public/events/1/slots': { quotas: { general: { total: 4, available: 2 }, ews: { total: 1, available: 1 } }, available: 3, total: 5, state: 'open' },
+  })
+  renderSite(
+    <Routes>
+      <Route path="/" element={<Page />} />
+      <Route path="/book/:eventId" element={<Page />} />
+    </Routes>,
+    { route }
+  )
+  return { user: userEvent.setup(), calls }
 }
 
-describe('home page: Thet Bajar Peth sections', () => {
-  it('counts up to the total number of events', async () => {
-    setup()
-    // The count-up animation runs for 1.6 s.
-    await waitFor(() => expect(screen.getByTestId('total-events')).toHaveTextContent('42'), { timeout: 3000 })
-    expect(screen.getByText('Total events')).toBeInTheDocument()
-  })
-
-  it('lists live and upcoming events with a Book a Stall CTA, waitlist and closed states', async () => {
-    setup()
-    const list = await screen.findByRole('heading', { name: 'Live & upcoming Thet Bajar Peth' })
-    const section = list.closest('section')
-    const book = within(section).getByRole('link', { name: 'Book a Stall' })
-    expect(book).toHaveAttribute('href', '/book/1')
-    expect(within(section).getAllByText('3 stalls left')).toHaveLength(2)
-    expect(within(section).getByRole('link', { name: 'Join the waitlist' })).toHaveAttribute('href', '/book/2')
-    expect(within(section).getByText('Waitlist / Full')).toBeInTheDocument()
-    expect(within(section).getByText('Registration closed')).toBeInTheDocument()
-    expect(within(section).getByText('Live now')).toBeInTheDocument()
-  })
-
-  it('shows the two featured stories as banners and pages through every story', async () => {
-    const user = setup()
-    const banners = (await screen.findAllByText('Featured story', { selector: '.tb-banner__tag' }))
-    expect(banners).toHaveLength(2)
+describe('home page: Bajar Peth sections', () => {
+  it('opens with the success stories carousel: photos, districts, paging', async () => {
+    const { user } = setup()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Success stories from the market' })).toBeInTheDocument()
     const carousel = screen.getByRole('region', { name: 'Success stories from the market' })
     expect(within(carousel).getByRole('heading', { name: 'Story one' })).toBeInTheDocument()
+    expect(within(carousel).getByText('Pune')).toBeInTheDocument()
     await user.click(within(carousel).getByRole('button', { name: 'Next story' }))
     expect(within(carousel).getByRole('heading', { name: 'Story two' })).toBeInTheDocument()
+    expect(within(carousel).getByText('Nashik')).toBeInTheDocument()
     await user.click(within(carousel).getByRole('button', { name: 'Previous story' }))
     await user.click(within(carousel).getByRole('button', { name: 'Previous story' }))
     expect(within(carousel).getByRole('heading', { name: 'Story three' })).toBeInTheDocument()
@@ -122,15 +124,95 @@ describe('home page: Thet Bajar Peth sections', () => {
     expect(within(carousel).getByRole('heading', { name: 'Story one' })).toBeInTheDocument()
   })
 
-  it('plots every district on the map and filters events by the clicked district', async () => {
-    const user = setup()
+  it('shows the latest events while no stories are published', async () => {
+    setup({ site: { ...SITE, collections: { ...SITE.collections, successStories: [] } } })
+    const carousel = await screen.findByRole('region', { name: 'Success stories from the market' })
+    expect(await within(carousel).findByRole('heading', { name: 'Diwali Bajar' })).toBeInTheDocument()
+  })
+
+  it('counts up total events, participants and visitors, counting this visit once', async () => {
+    // Reduced motion shows the final numbers at once (the count-up is 1.6 s).
+    const media = vi.spyOn(window, 'matchMedia').mockImplementation(q => ({
+      matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
+    }))
+    const { calls } = setup()
+    await waitFor(() => expect(screen.getByTestId('total-events')).toHaveTextContent('42'))
+    expect(screen.getByTestId('total-participants')).toHaveTextContent('1,250')
+    await waitFor(() => expect(screen.getByTestId('total-visitors')).toHaveTextContent('10,00,124'))
+    media.mockRestore()
+    expect(screen.getByText('Total visitors')).toBeInTheDocument()
+    expect(calls.filter(c => c.path === '/public/visits')).toHaveLength(1)
+    expect(sessionStorage.getItem('ap_visit_counted')).toBe('1')
+  })
+
+  it('puts the latest two events into one long highlights card with two banners', async () => {
+    setup()
+    const heading = await screen.findByRole('heading', { name: 'Highlights of the latest events' })
+    const card = heading.closest('section').querySelector('.tb-hlcard')
+    const banners = within(card).getAllByRole('article')
+    expect(banners).toHaveLength(2)
+    expect(within(banners[0]).getByText('Latest event')).toBeInTheDocument()
+    expect(within(banners[0]).getByRole('heading', { name: 'Diwali Bajar' })).toBeInTheDocument()
+    expect(within(banners[0]).getByText(/Sponsor: Pune Agro Co-op/)).toBeInTheDocument()
+    expect(within(banners[1]).getByRole('heading', { name: 'Monsoon Bajar' })).toBeInTheDocument()
+  })
+
+  it('lists upcoming events as small cards with name, district, city, venue, date and stalls left', async () => {
+    setup()
+    const heading = await screen.findByRole('heading', { name: 'Upcoming Bajar Peth events' })
+    const section = heading.closest('section')
+    const cards = within(section).getAllByRole('article')
+    expect(cards).toHaveLength(3)
+    const first = within(cards[0])
+    expect(first.getByRole('heading', { name: 'Exhibition 1' })).toBeInTheDocument()
+    expect(first.getByText('Pune City, Pune')).toBeInTheDocument()
+    expect(first.getByText('Shivajinagar')).toBeInTheDocument()
+    expect(first.getByText(/10.*12 Nov 2026/)).toBeInTheDocument()
+    expect(first.getByText('3 stalls left')).toBeInTheDocument()
+    expect(first.getByText('Live now')).toBeInTheDocument()
+    expect(within(cards[1]).getByText('Waitlist / Full')).toBeInTheDocument()
+    expect(within(cards[1]).getByRole('button', { name: 'Join the waitlist' })).toBeInTheDocument()
+    expect(within(cards[2]).getByText('Registration closed')).toBeInTheDocument()
+  })
+
+  it('opens the booking popup from "Book a Stall", and Cancel or Escape closes it', async () => {
+    const { user } = setup()
+    const heading = await screen.findByRole('heading', { name: 'Upcoming Bajar Peth events' })
+    const book = within(heading.closest('section')).getByRole('button', { name: 'Book a Stall' })
+    await user.click(book)
+    const dialog = await screen.findByRole('dialog', { name: 'Exhibition 1' })
+    expect(within(dialog).getByText('10 AM – 8 PM')).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: /Venue map/ })).toHaveAttribute('href', 'https://maps.example.org/x')
+    expect(await within(dialog).findByLabelText(/^Name of individual/)).toBeInTheDocument()
+    expect(await within(dialog).findByTestId('slots-available')).toHaveTextContent('3')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(book).toHaveFocus()
+
+    await user.click(book)
+    await screen.findByRole('dialog')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('opens the popup straight from a /book/:eventId link', async () => {
+    setup({ route: '/book/1' })
+    expect(await screen.findByRole('dialog', { name: 'Exhibition 1' })).toBeInTheDocument()
+  })
+
+  it('plots every district with the number of events organised, on hover and on click', async () => {
+    const { user } = setup()
     await waitFor(() => expect(markers).toHaveLength(3))
     const pune = markers.find(m => m.tooltip.startsWith('Pune'))
-    expect(pune.tooltip).toBe('Pune · 2 events')
+    expect(pune.tooltip).toBe('Pune · 5 events organised')
     expect(pune.opts.fillColor).toBe('#d96922')
-    expect(markers.find(m => m.tooltip.startsWith('Akola')).tooltip).toBe('Akola · No events right now')
+    expect(markers.find(m => m.tooltip.startsWith('Akola')).tooltip).toBe('Akola · No events yet')
 
     markers.find(m => m.tooltip.startsWith('Nashik')).handlers.click()
+    const info = await screen.findByRole('complementary', { name: /Nashik/ })
+    expect(within(info).getByTestId('district-count')).toHaveTextContent('1')
+    expect(within(info).getByText('Events organised')).toBeInTheDocument()
+    // The upcoming events list follows the picked district.
     const heading = await screen.findByRole('heading', { name: 'Exhibitions in Nashik' })
     const section = heading.closest('section')
     expect(within(section).queryByText('Exhibition 1')).not.toBeInTheDocument()
@@ -139,9 +221,9 @@ describe('home page: Thet Bajar Peth sections', () => {
     await user.click(within(section).getByRole('button', { name: /Show all districts/ }))
     expect(screen.getByText('Exhibition 1')).toBeInTheDocument()
 
-    // The chip list is the keyboard route to the same filter.
+    // The chip list is the keyboard route to the same selection.
     await user.click(screen.getByRole('button', { name: /^Pune/ }))
-    expect(await screen.findByRole('heading', { name: 'Exhibitions in Pune' })).toBeInTheDocument()
+    expect(within(await screen.findByRole('complementary', { name: /Pune/ })).getByTestId('district-count')).toHaveTextContent('5')
   })
 
   it('runs an infinite sponsor marquee whose duplicate copy is hidden', async () => {

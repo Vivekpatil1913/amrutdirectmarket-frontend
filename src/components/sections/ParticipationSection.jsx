@@ -3,7 +3,7 @@ import { useLanguage } from '../../i18n/LanguageContext'
 import { useCollection, useSection } from '../../content/SiteContent'
 import './ParticipationSection.css'
 
-export default function ParticipationSection({ onNavigate }) {
+export default function ParticipationSection() {
   const { t, num } = useLanguage()
   const p = useSection('participate')
   const who = useCollection('eligibilityGroups')
@@ -29,19 +29,6 @@ export default function ParticipationSection({ onNavigate }) {
                 <li key={w.id}>{w.name}</li>
               ))}
             </ul>
-          )}
-          {p.cta && (
-            <a
-              href="#register"
-              className="btn btn--primary participate__cta"
-              onClick={e => {
-                e.preventDefault()
-                onNavigate('register')
-              }}
-            >
-              {p.cta}
-              <Icon name="arrowRight" size={18} />
-            </a>
           )}
         </div>
 

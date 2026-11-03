@@ -1,7 +1,7 @@
 import {
   Activity, BadgeCheck, Building2, CalendarDays, ClipboardList, Contact2, FileText, Footprints, FormInput, Gauge,
   Handshake, Image, Images, Inbox, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Map as MapIcon, MapPinned, Menu,
-  Quote, Settings, ShieldCheck, Sparkles, Tags, UserCheck, Users, Zap,
+  Quote, Settings, ShieldCheck, Sparkles, Stamp, Tags, UserCheck, Users, Zap,
 } from 'lucide-react'
 import { COLLECTION_UI } from './collections.js'
 
@@ -9,14 +9,14 @@ const c = key => ({ to: `/admin/content/${key}`, label: COLLECTION_UI[key].title
 
 // Sidebar groups; `role` hides an item from users below that role (the server
 // enforces the same rule). Website CMS items need at least the editor role;
-// `portal` items are the Thet Bajar Peth portal (district managers and super
+// `portal` items are the Bajar Peth portal (district managers and super
 // admins).
 export const NAV_GROUPS = [
   {
-    label: 'Thet Bajar Peth',
+    label: 'Bajar Peth',
     items: [
       { to: '/admin/portal', icon: Gauge, label: 'Portal Overview', portal: true },
-      { to: '/admin/portal/events', icon: CalendarDays, label: 'Events & Stalls', portal: true },
+      { to: '/admin/portal/events', icon: CalendarDays, label: 'Create Event (Bajar Peth)', portal: true },
       { to: '/admin/portal/applicants', icon: UserCheck, label: 'Applicants', portal: true },
       { to: '/admin/portal/sponsors', icon: Handshake, label: 'Local Sponsors', portal: true },
       { to: '/admin/portal/media', icon: Images, label: 'Event Media', portal: true },
@@ -26,6 +26,7 @@ export const NAV_GROUPS = [
   {
     label: 'Super Admin',
     items: [
+      { to: '/admin/portal/event-approvals', icon: Stamp, label: 'Event Approvals', portal: true, role: 'superadmin' },
       { to: '/admin/portal/moderation', icon: ShieldCheck, label: 'Sponsor Approvals', portal: true, role: 'superadmin' },
       { to: '/admin/portal/form-builder', icon: FormInput, label: 'Form Builder', portal: true, role: 'superadmin' },
       { to: '/admin/portal/districts', icon: MapPinned, label: 'Districts', portal: true, role: 'superadmin' },

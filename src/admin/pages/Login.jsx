@@ -49,7 +49,7 @@ export default function AdminLogin() {
             <Store size={24} />
           </div>
           <h1 className="a-login-heading">AMRUT Peth Direct Market</h1>
-          <p className="a-login-sub">Sign in to the CMS or the Thet Bajar Peth portal</p>
+          <p className="a-login-sub">Sign in to the CMS or the Bajar Peth portal</p>
         </div>
 
         <form className="a-login-body" onSubmit={handleSubmit} noValidate>

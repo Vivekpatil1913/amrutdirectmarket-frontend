@@ -15,7 +15,7 @@ const ROLE_DESC = {
   superadmin: 'Everything, including managing admin users',
   admin: 'All content, settings, deleting and restoring records',
   editor: 'Create, edit and publish content; cannot delete or change settings',
-  district_manager: 'Runs one district in the Thet Bajar Peth portal: events, stall quotas, applicants, sponsors and event media. No website CMS access.',
+  district_manager: 'Runs one district in the Bajar Peth portal: events, stall quotas, applicants, sponsors and event media. No website CMS access.',
 }
 
 function validate(form, isNew) {
@@ -156,7 +156,7 @@ export default function Users() {
 
   return (
     <>
-      <PageHeader title="Admin Users" desc="People who can sign in to the CMS and the Thet Bajar Peth portal, and what they may do." />
+      <PageHeader title="Admin Users" desc="People who can sign in to the CMS and the Bajar Peth portal, and what they may do." />
       <Tabs value={tab} onChange={v => { setTab(v); setPage(1) }} tabs={[{ value: 'active', label: 'Users' }, { value: 'trash', label: 'Deleted' }]} />
       <DataTable
         columns={columns}

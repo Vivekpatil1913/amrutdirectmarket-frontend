@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, CalendarDays, Handshake, RefreshCw, Store, UserCheck, Users } from 'lucide-react'
+import { ArrowRight, CalendarDays, Handshake, RefreshCw, Stamp, Store, UserCheck, Users } from 'lucide-react'
 import { useList, useResource } from '../../hooks/useApi.js'
 import { useAdminAuth } from '../../context/AdminAuthContext.jsx'
 import { usePortal } from '../../context/PortalContext.jsx'
@@ -30,19 +30,20 @@ export default function PortalDashboard() {
   const events = useList('/admin/events', { phase: 'upcoming', limit: 5, sort: 'start_date', order: 'asc' })
   const live = useList('/admin/events', { phase: 'live', limit: 5 })
   const pending = useList('/admin/registrations', { status: 'pending', limit: 6 })
+  const awaiting = useList('/admin/events', { approval: 'pending', limit: 1 })
   const totals = report.data?.totals
   const current = [...live.data, ...events.data]
 
   return (
     <>
       <PageHeader
-        title={isManager ? `${districtName(myDistrict) || 'District'} — District Manager Portal` : 'Thet Bajar Peth — Statewide'}
+        title={isManager ? `${districtName(myDistrict) || 'District'} — District Manager Portal` : 'Bajar Peth — Statewide'}
         desc={isManager ? 'Your district’s events, stall inventory, applicants and sponsors.' : 'Every district’s events, stall inventory, applicants and sponsors.'}
       >
-        <button type="button" className="a-btn a-btn-ghost" onClick={() => { report.refetch(); events.refetch(); live.refetch(); pending.refetch() }}>
+        <button type="button" className="a-btn a-btn-ghost" onClick={() => { report.refetch(); events.refetch(); live.refetch(); pending.refetch(); awaiting.refetch() }}>
           <RefreshCw size={16} /> Refresh
         </button>
-        <Link to="/admin/portal/events?new=1" className="a-btn a-btn-primary"><CalendarDays size={16} /> New event</Link>
+        <Link to="/admin/portal/events?new=1" className="a-btn a-btn-primary"><CalendarDays size={16} /> Create event</Link>
       </PageHeader>
 
       {report.error && <div className="a-notice a-notice-bad" style={{ marginBottom: '1rem' }}><span className="a-notice-title">{report.error}</span></div>}
@@ -51,6 +52,13 @@ export default function PortalDashboard() {
         <Tile label="Events" value={totals?.events} sub={totals && `${totals.liveEvents} live · ${totals.upcomingEvents} upcoming`} icon={CalendarDays} to="/admin/portal/events" />
         <Tile label="Stalls booked" value={totals && `${totals.stallsBooked} / ${totals.stallsTotal}`} sub="Across published events" icon={Store} to="/admin/portal/events" />
         <Tile label="Applicants" value={totals?.applicants} sub={totals && `${totals.approved} approved · ${totals.waitlisted} waitlisted`} icon={Users} to="/admin/portal/applicants" />
+        <Tile
+          label="Events awaiting approval"
+          value={awaiting.meta?.total}
+          sub={isManager ? 'Sent to the super admin' : 'From district managers'}
+          icon={Stamp}
+          to={isManager ? '/admin/portal/events' : '/admin/portal/event-approvals'}
+        />
         <Tile label="Approved sponsors" value={totals?.sponsors} icon={Handshake} to="/admin/portal/sponsors" />
       </div>
 

@@ -81,6 +81,35 @@ function upload(path, formData, onProgress) {
   })
 }
 
+// Downloads an authenticated file (e.g. an applicant's caste certificate) and
+// hands it to the browser under the name the server gives it.
+async function download(path, fallbackName = 'download') {
+  const token = getToken()
+  let res
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
+    })
+  } catch {
+    throw Object.assign(new Error('Cannot reach the server. Check your connection and try again.'), { status: 0 })
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    if (res.status === 401 && token) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+    throw toError(res, data)
+  }
+  const name = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(res.headers.get('content-disposition') || '')?.[1]
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name ? decodeURIComponent(name) : fallbackName
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 export const api = {
   get: path => request('GET', path),
   post: (path, body) => request('POST', path, body ?? {}),
@@ -88,6 +117,7 @@ export const api = {
   patch: (path, body) => request('PATCH', path, body),
   del: path => request('DELETE', path),
   upload,
+  download,
 }
 
 export function buildQuery(params = {}) {
