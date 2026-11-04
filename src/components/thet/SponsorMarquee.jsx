@@ -3,6 +3,9 @@ import { useLanguage } from '../../i18n/LanguageContext'
 import { useThetBajar } from '../../content/ThetBajarData'
 import './thet.css'
 
+// Enough to outrun a 4K screen even with small logos.
+const MIN_ITEMS = 36
+
 function Sponsor({ sponsor, hidden }) {
   const content = sponsor.logo_url ? (
     <img src={mediaUrl(sponsor.logo_url)} alt={hidden ? '' : sponsor.name} loading="lazy" />
@@ -22,15 +25,16 @@ function Sponsor({ sponsor, hidden }) {
   )
 }
 
-// Infinite marquee of approved sponsors. The list is rendered twice and the
+// Infinite marquee of approved partners and sponsors. The list is rendered twice and the
 // track slides by exactly one copy, so the loop has no visible seam; the copy
 // is hidden from assistive technology and keyboard focus.
 export default function SponsorMarquee() {
   const { t } = useLanguage()
   const { sponsors } = useThetBajar()
   if (!sponsors.length) return null
-  // Short lists are repeated so one copy is wider than the viewport.
-  const base = sponsors.length < 6 ? Array.from({ length: Math.ceil(6 / sponsors.length) }, () => sponsors).flat() : sponsors
+  // Short lists are repeated so one copy is wider than even a large screen;
+  // otherwise a blank gap would show before the loop restarts.
+  const base = sponsors.length < MIN_ITEMS ? Array.from({ length: Math.ceil(MIN_ITEMS / sponsors.length) }, () => sponsors).flat() : sponsors
 
   return (
     <section className="tb-sponsors" aria-labelledby="sponsors-title">

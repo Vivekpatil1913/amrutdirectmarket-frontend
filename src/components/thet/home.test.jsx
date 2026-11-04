@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { Route, Routes } from 'react-router-dom'
@@ -53,7 +53,8 @@ const DATA = {
     event(11, { title_en: 'Monsoon Bajar', phase: 'completed', bookable: false, district_name_en: 'Nashik', city_en: '' }),
   ],
   events: [
-    event(1, { phase: 'live' }),
+    event(1),
+    event(4, { phase: 'live', title_en: 'Running today' }),
     event(2, { quotas: { general: { total: 2, available: 0 }, ews: { total: 1, available: 0 } } }),
     event(3, { district_id: 23, district_name_en: 'Nashik', city_en: 'Nashik', bookable: false }),
   ],
@@ -81,14 +82,15 @@ const heroNav = vi.fn()
 
 function Page() {
   const [district, setDistrict] = useState(null)
+  const [booking, setBooking] = useState(null)
   return (
     <SiteContentProvider>
       <ThetBajarProvider>
         <HeroSection onNavigate={heroNav} />
         <StoriesCarousel />
         <EventsCounter />
-        <HighlightBanners />
-        <EventsSection district={district} onClearDistrict={() => setDistrict(null)} />
+        <HighlightBanners onBook={setBooking} />
+        <EventsSection district={district} onClearDistrict={() => setDistrict(null)} booking={booking} onBook={setBooking} />
         <SponsorMarquee />
         <DistrictMap selected={district} onSelect={setDistrict} />
       </ThetBajarProvider>
@@ -165,16 +167,56 @@ describe('home page: Bajar Peth sections', () => {
     expect(sessionStorage.getItem('ap_visit_counted')).toBe('1')
   })
 
-  it('puts the latest two events into one long highlights card with two banners', async () => {
-    setup()
+  it('shows today\'s events in a slider moved by its arrows', async () => {
+    const { user } = setup()
     const heading = await screen.findByRole('heading', { name: 'Highlights of the latest events' })
     const card = heading.closest('section').querySelector('.tb-hlcard')
     const banners = within(card).getAllByRole('article')
     expect(banners).toHaveLength(2)
-    expect(within(banners[0]).getByText('Latest event')).toBeInTheDocument()
+    expect(within(banners[0]).getByText('Happening today')).toBeInTheDocument()
     expect(within(banners[0]).getByRole('heading', { name: 'Diwali Bajar' })).toBeInTheDocument()
     expect(within(banners[0]).getByText(/Sponsor: Pune Agro Co-op/)).toBeInTheDocument()
     expect(within(banners[1]).getByRole('heading', { name: 'Monsoon Bajar' })).toBeInTheDocument()
+    Object.defineProperty(card, 'scrollWidth', { value: 2000, configurable: true })
+    Object.defineProperty(card, 'clientWidth', { value: 1000, configurable: true })
+    fireEvent.scroll(card)
+    expect(screen.getByRole('button', { name: 'Previous event' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Next event' }))
+    expect(card.scrollBy).toHaveBeenCalled()
+  })
+
+  it('keeps the highlights section, with a message, when nothing runs today', async () => {
+    setup({ data: { ...DATA, highlights: [] } })
+    const heading = await screen.findByRole('heading', { name: 'Highlights of the latest events' })
+    expect(await within(heading.closest('section')).findByText(/No exhibitions are running today/)).toBeInTheDocument()
+  })
+
+  it('books an event running today from its highlight', async () => {
+    const { user } = setup({ data: { ...DATA, highlights: [event(1, { phase: 'live' })] } })
+    const heading = await screen.findByRole('heading', { name: 'Highlights of the latest events' })
+    await user.click(await within(heading.closest('section')).findByRole('button', { name: 'Book a Stall' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('shows eight upcoming events per page with numbered pages', async () => {
+    const many = Array.from({ length: 19 }, (_, i) => event(100 + i, { title_en: `Fair ${i + 1}` }))
+    const { user } = setup({ data: { ...DATA, events: many } })
+    const heading = await screen.findByRole('heading', { name: 'Upcoming Bajar Peth events' })
+    const section = heading.closest('section')
+    expect(await within(section).findAllByRole('article')).toHaveLength(8)
+    const pages = within(section).getByRole('navigation', { name: 'Event pages' })
+    expect(within(pages).getAllByRole('button').map(b => b.textContent)).toEqual(['1', '2', '3'])
+    expect(within(pages).getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page')
+    await user.click(within(pages).getByRole('button', { name: 'Page 3' }))
+    expect(within(section).getAllByRole('article')).toHaveLength(3)
+    expect(within(section).getByRole('heading', { name: 'Fair 17' })).toBeInTheDocument()
+  })
+
+  it('needs no page numbers for eight events or fewer', async () => {
+    setup()
+    const heading = await screen.findByRole('heading', { name: 'Upcoming Bajar Peth events' })
+    await within(heading.closest('section')).findAllByRole('article')
+    expect(screen.queryByRole('navigation', { name: 'Event pages' })).not.toBeInTheDocument()
   })
 
   it('lists upcoming events as small cards with name, district, city, venue, date and stalls left', async () => {
@@ -189,7 +231,7 @@ describe('home page: Bajar Peth sections', () => {
     expect(first.getByText('Shivajinagar')).toBeInTheDocument()
     expect(first.getByText(/10.*12 Nov 2026/)).toBeInTheDocument()
     expect(first.getByText('3 stalls left')).toBeInTheDocument()
-    expect(first.getByText('Live now')).toBeInTheDocument()
+    expect(within(section).queryByRole('heading', { name: 'Running today' })).not.toBeInTheDocument()
     expect(within(cards[1]).getByText('Waitlist / Full')).toBeInTheDocument()
     expect(within(cards[1]).getByRole('button', { name: 'Join the waitlist' })).toBeInTheDocument()
     expect(within(cards[2]).getByText('Registration closed')).toBeInTheDocument()
@@ -248,10 +290,10 @@ describe('home page: Bajar Peth sections', () => {
 
   it('runs an infinite sponsor marquee whose duplicate copy is hidden', async () => {
     setup()
-    await screen.findByRole('heading', { name: 'Our sponsors' })
+    await screen.findByRole('heading', { name: 'Our partners and sponsors' })
     const items = document.querySelectorAll('.tb-marquee__track > li')
     // One sponsor is repeated to fill the strip, then the whole strip is doubled.
-    expect(items).toHaveLength(12)
+    expect(items).toHaveLength(72)
     expect([...items].filter(li => li.getAttribute('aria-hidden') !== 'true')).toHaveLength(1)
     expect(screen.getAllByRole('link', { name: 'Pune Agro Co-op' })).toHaveLength(1)
   })

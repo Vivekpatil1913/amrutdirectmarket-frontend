@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Icon from '../ui/Icon'
 import BookingModal from './BookingModal'
+import { useReveal } from '../../hooks/useReveal'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { useThetBajar } from '../../content/ThetBajarData'
 import { fmtDateRange, publicAvailability } from './format'
 import './thet.css'
+
+const PAGE_SIZE = 8
 
 // A small event card: name, district, city, venue and date, the stalls
 // still free, and the "Book a Stall" button.
@@ -52,30 +55,45 @@ export function EventCard({ event, onBook }) {
   )
 }
 
-// Upcoming events (approved by a super admin) as small cards. Booking opens
-// the stall booking popup; /book/:eventId links open it directly. When a
-// district is picked on the map, only its events are listed.
-export default function EventsSection({ district, onClearDistrict }) {
-  const { t } = useLanguage()
+// Upcoming events (approved by a super admin) as small cards, eight to a page.
+// Events already running are in the highlights instead. Booking opens the stall
+// booking popup; /book/:eventId links open it directly. When a district is
+// picked on the map, only its events are listed.
+export default function EventsSection({ district, onClearDistrict, booking, onBook }) {
+  const { t, num } = useLanguage()
   const { events, status, reload } = useThetBajar()
   const { eventId } = useParams()
   const navigate = useNavigate()
-  const [booking, setBooking] = useState(null)
+  const [page, setPage] = useState(1)
   const ui = t.tbp.events
-  const shown = district ? events.filter(e => e.district_id === district.id) : events
+  const upcoming = events.filter(e => e.phase === 'upcoming')
+  const shown = district ? upcoming.filter(e => e.district_id === district.id) : upcoming
+  const pages = Math.ceil(shown.length / PAGE_SIZE)
+  const current = Math.min(page, Math.max(pages, 1))
+  const pageEvents = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
+
+  useEffect(() => setPage(1), [district])
+
+  // Cards on a newly opened page still need revealing.
+  useReveal([current])
+
+  const goToPage = n => {
+    setPage(n)
+    document.getElementById('upcoming-events')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   // A /book/:eventId link opens that event's booking once the events are in.
   useEffect(() => {
     if (!eventId || status !== 'ready') return
     const e = events.find(x => String(x.id) === eventId)
-    if (e?.bookable) setBooking(e.id)
+    if (e?.bookable) onBook(e.id)
     else navigate({ pathname: '/', hash: '#upcoming-events' }, { replace: true })
     // Only when the link or the data changes, not on every language switch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId, status])
 
   const close = () => {
-    setBooking(null)
+    onBook(null)
     if (eventId) navigate({ pathname: '/', hash: '#upcoming-events' }, { replace: true })
   }
   const open = events.find(e => e.id === booking)
@@ -108,12 +126,29 @@ export default function EventsSection({ district, onClearDistrict }) {
           status === 'ready' && <p className="tb-empty">{district ? ui.noneInDistrict : ui.empty}</p>
         ) : (
           <ul className="tb-ecards">
-            {shown.map(e => (
+            {pageEvents.map(e => (
               <li key={e.id}>
-                <EventCard event={e} onBook={ev => setBooking(ev.id)} />
+                <EventCard event={e} onBook={ev => onBook(ev.id)} />
               </li>
             ))}
           </ul>
+        )}
+
+        {pages > 1 && (
+          <nav className="tb-pages" aria-label={ui.pages}>
+            {Array.from({ length: pages }, (_, i) => i + 1).map(n => (
+              <button
+                key={n}
+                type="button"
+                className={`tb-round${n === current ? ' is-active' : ''}`}
+                aria-label={ui.page(num(n))}
+                aria-current={n === current ? 'page' : undefined}
+                onClick={() => goToPage(n)}
+              >
+                {num(n)}
+              </button>
+            ))}
+          </nav>
         )}
       </div>
       {open && <BookingModal event={open} onClose={close} onBooked={reload} />}

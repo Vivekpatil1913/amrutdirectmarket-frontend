@@ -19,6 +19,8 @@ function Sections() {
   const goTo = useSectionNav()
   // The district picked on the map filters the upcoming events.
   const [district, setDistrict] = useState(null)
+  // The event whose booking popup is open; highlights and the grid both open it.
+  const [booking, setBooking] = useState(null)
   // Re-scan when content (re)loads so newly rendered items animate in too.
   useReveal([lang, data, live.status, district])
 
@@ -27,8 +29,8 @@ function Sections() {
       <HeroSection onNavigate={goTo} />
       <StoriesCarousel />
       <EventsCounter />
-      <HighlightBanners />
-      <EventsSection district={district} onClearDistrict={() => setDistrict(null)} />
+      <HighlightBanners onBook={setBooking} />
+      <EventsSection district={district} onClearDistrict={() => setDistrict(null)} booking={booking} onBook={setBooking} />
       <SponsorMarquee />
       <DistrictMap selected={district} onSelect={setDistrict} />
     </>
