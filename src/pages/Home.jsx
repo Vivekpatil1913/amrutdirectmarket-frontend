@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import HeroSection from '../components/sections/HeroSection'
 import EventsCounter from '../components/thet/EventsCounter'
 import EventsSection from '../components/thet/EventsSection'
 import HighlightBanners from '../components/thet/HighlightBanners'
 import StoriesCarousel from '../components/thet/StoriesCarousel'
 import DistrictMap from '../components/thet/DistrictMap'
 import SponsorMarquee from '../components/thet/SponsorMarquee'
+import { useSectionNav } from '../components/layout/Header'
 import { useReveal } from '../hooks/useReveal'
 import { useLanguage } from '../i18n/LanguageContext'
 import { useSite } from '../content/SiteContent'
@@ -14,6 +16,7 @@ function Sections() {
   const { lang } = useLanguage()
   const { data } = useSite()
   const live = useThetBajar()
+  const goTo = useSectionNav()
   // The district picked on the map filters the upcoming events.
   const [district, setDistrict] = useState(null)
   // Re-scan when content (re)loads so newly rendered items animate in too.
@@ -21,8 +24,7 @@ function Sections() {
 
   return (
     <>
-      {/* Target of the Home link; the stories section opens the page. */}
-      <div id="home" />
+      <HeroSection onNavigate={goTo} />
       <StoriesCarousel />
       <EventsCounter />
       <HighlightBanners />

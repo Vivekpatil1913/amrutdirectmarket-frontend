@@ -67,13 +67,4 @@ export const COLLECTION_UI = {
       { key: 'icon', label: 'Icon', kind: 'icon' },
     ],
   },
-  'success-stories': {
-    title: 'Success Stories',
-    desc: 'The home-page stories carousel. Two stories marked “featured” become the highlight banners.',
-    columns: [
-      { key: 'title', label: 'Title', kind: 'bi', sortable: 'title_en' },
-      { key: 'person', label: 'Entrepreneur', kind: 'bi' },
-      { key: 'is_featured', label: 'Featured', kind: 'bool' },
-    ],
-  },
 }

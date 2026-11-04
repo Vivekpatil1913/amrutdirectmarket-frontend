@@ -7,7 +7,7 @@ export function useParallax(strength = 0.08) {
 
   useEffect(() => {
     const el = ref.current
-    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
+    if (!el || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined
 
     let frame = 0
     const update = () => {

@@ -3,12 +3,12 @@ import { fetchThetBajar } from '../services/thet'
 import { useLanguage } from '../i18n/LanguageContext'
 import { localize } from './SiteContent'
 
-// Live Bajar Peth data for the home page (statistics, event highlights,
+// Live Bajar Peth data for the home page (statistics, past-event stories, event highlights,
 // upcoming events, districts, sponsors). Unlike the CMS content it is not
 // cached: availability changes by the minute, so a stale copy would mislead.
 const ThetContext = createContext(null)
 
-const EMPTY = { stats: null, highlights: [], events: [], districts: [], sponsors: [] }
+const EMPTY = { stats: null, stories: [], highlights: [], events: [], districts: [], sponsors: [] }
 
 export function ThetBajarProvider({ children }) {
   const [state, setState] = useState({ data: EMPTY, status: 'loading' })
@@ -41,6 +41,7 @@ export function useThetBajar() {
       status: ctx.status,
       reload: ctx.reload,
       stats: ctx.data.stats,
+      stories: ctx.data.stories.map(e => localize(e, lang)),
       highlights: ctx.data.highlights.map(e => localize(e, lang)),
       events: ctx.data.events.map(e => localize(e, lang)),
       districts: ctx.data.districts.map(d => localize(d, lang)),

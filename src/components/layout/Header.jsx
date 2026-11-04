@@ -67,8 +67,7 @@ export default function Header() {
   // Sliding pill behind the active link, measured so it fits either language.
   const listRef = useRef(null)
   const [pill, setPill] = useState(null)
-  // The stories section opens the page, so the very top belongs to Home.
-  const activeId = onHome ? (scrolled ? active : 'home') : null
+  const activeId = onHome ? active : null
   useLayoutEffect(() => {
     const list = listRef.current
     if (!list) return undefined

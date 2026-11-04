@@ -21,7 +21,7 @@ const EMPTY = {
   district_id: '', title_mr: '', title_en: '', description_mr: '', description_en: '', venue_mr: '', venue_en: '',
   city_mr: '', city_en: '', start_date: '', end_date: '', event_time: '', venue_map_link: '', contact_phone: '',
   sponsor_name: '', sponsor_logo: NO_IMAGE, total_stalls: '', ews: 0, sponsored: 0,
-  status: 'published', registration_open: true, cover: NO_IMAGE,
+  status: 'published', registration_open: true, cover: NO_IMAGE, story_mr: '', story_en: '',
 }
 
 const isWhole = v => v !== '' && Number.isInteger(Number(v)) && Number(v) >= 0
@@ -116,6 +116,7 @@ export default function Events() {
       total_stalls: String(QUOTA_TYPES.reduce((n, q) => n + total(q), 0)), ews: total('ews'), sponsored: total('sponsored'),
       status: row.status, registration_open: row.registration_open,
       cover: { media_id: row.cover_media_id, url: row.cover_url || '' },
+      story_mr: row.story_mr ?? '', story_en: row.story_en ?? '',
     })
     setErrors({})
     setFormOpen(true)
@@ -348,7 +349,7 @@ export default function Events() {
 
           <div className="a-form-grid a-form-grid-2">
             <PortalImageField id="ev-sponsor_logo" label="Sponsor logo" value={form.sponsor_logo} onChange={v => set('sponsor_logo', v)} error={errors.sponsor_logo_media_id} hint="Shown in the sponsors marquee once the event is approved." />
-            <PortalImageField id="ev-cover" label="Upload event photo" value={form.cover} onChange={v => set('cover', v)} error={errors.cover_media_id} hint="Shown on the event highlights and booking popup." />
+            <PortalImageField id="ev-cover" label="Upload event photo" value={form.cover} onChange={v => set('cover', v)} error={errors.cover_media_id} maxMb={3} types="image/jpeg,image/png,image/webp" typesLabel="JPG, PNG or WebP" hint="JPG, PNG or WebP, up to 3 MB. Shown on the event highlights, booking popup and success stories." />
           </div>
 
           <fieldset className="pt-fieldset">
@@ -370,6 +371,8 @@ export default function Events() {
 
           {field('description_mr', 'Event highlights / description (Marathi)', <textarea id="ev-description_mr" className="a-input a-textarea" rows={3} maxLength={2000} value={form.description_mr} onChange={e => set('description_mr', e.target.value)} />)}
           {field('description_en', 'Event highlights / description (English)', <textarea id="ev-description_en" className="a-input a-textarea" rows={3} maxLength={2000} value={form.description_en} onChange={e => set('description_en', e.target.value)} />)}
+          {field('story_mr', 'Success story (Marathi)', text('story_mr', { maxLength: 100 }), { note: `Shown on the home page once the event is completed. ${form.story_mr.length}/100` })}
+          {field('story_en', 'Success story (English)', text('story_en', { maxLength: 100 }), { note: `${form.story_en.length}/100` })}
 
           <div className="a-form-grid a-form-grid-2">
             {field('status', 'Status', (

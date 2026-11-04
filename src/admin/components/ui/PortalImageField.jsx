@@ -8,7 +8,7 @@ const TYPES = 'image/jpeg,image/png,image/webp,image/gif'
 // Image picker for portal forms (event covers, sponsor logos). Uploads go
 // through the portal's own media endpoint, which district managers may use;
 // the value is { media_id, url }.
-export function PortalImageField({ id, label, value, onChange, error, hint, maxMb = 5 }) {
+export function PortalImageField({ id, label, value, onChange, error, hint, maxMb = 5, types = TYPES, typesLabel }) {
   const input = useRef(null)
   const [progress, setProgress] = useState(null)
   const [failure, setFailure] = useState('')
@@ -17,6 +17,10 @@ export function PortalImageField({ id, label, value, onChange, error, hint, maxM
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
+    if (!types.split(',').includes(file.type)) {
+      setFailure(`Choose a ${typesLabel ?? 'JPG, PNG, WebP or GIF'} image`)
+      return
+    }
     if (file.size > maxMb * 1024 * 1024) {
       setFailure(`Images can be at most ${maxMb} MB`)
       return
@@ -55,7 +59,7 @@ export function PortalImageField({ id, label, value, onChange, error, hint, maxM
             <X size={14} /> Remove
           </button>
         )}
-        <input ref={input} id={id} type="file" accept={TYPES} onChange={pick} hidden />
+        <input ref={input} id={id} type="file" accept={types} onChange={pick} hidden />
       </div>
       {message ? <span className="a-field-error">{message}</span> : hint ? <span className="a-field-note">{hint}</span> : null}
     </div>

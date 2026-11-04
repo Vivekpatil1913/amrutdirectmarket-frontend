@@ -40,6 +40,7 @@ const mr = {
     goTo: n => `यशोगाथा ${n}`,
     district: 'जिल्हा',
     fromEvent: 'प्रदर्शनातून',
+    empty: 'प्रदर्शने पूर्ण झाल्यावर त्यांच्या यशोगाथा येथे दिसतील.',
   },
   highlights: {
     badge: 'वैशिष्ट्ये',
@@ -177,6 +178,7 @@ const en = {
     goTo: n => `Story ${n}`,
     district: 'District',
     fromEvent: 'From the exhibition',
+    empty: 'Stories will appear here once exhibitions are completed.',
   },
   highlights: {
     badge: 'Highlights',

@@ -9,6 +9,7 @@ import EventsCounter from './EventsCounter'
 import EventsSection from './EventsSection'
 import SponsorMarquee from './SponsorMarquee'
 import StoriesCarousel from './StoriesCarousel'
+import HeroSection from '../sections/HeroSection'
 import HighlightBanners from './HighlightBanners'
 import DistrictMap from './DistrictMap'
 import { mockApi, renderSite } from '../../test/utils'
@@ -41,6 +42,11 @@ const event = (id, over = {}) => ({
 })
 
 const DATA = {
+  stories: [
+    { id: 11, title_en: 'Story one', story_en: 'First', district_name_en: 'Pune', start_date: '2026-01-01', end_date: '2026-01-03', cover_url: null },
+    { id: 12, title_en: 'Story two', story_en: 'Second', district_name_en: 'Nashik', start_date: '2026-01-05', end_date: '2026-01-06', cover_url: null },
+    { id: 13, title_en: 'Story three', story_en: 'Third', district_name_en: 'Akola', start_date: '2026-01-07', end_date: '2026-01-08', cover_url: null },
+  ],
   stats: { total_events: 42, total_participants: 1250, total_visitors: 1000123, live_events: 1, upcoming_events: 2 },
   highlights: [
     event(10, { title_en: 'Diwali Bajar', phase: 'completed', bookable: false, sponsor_name: 'Pune Agro Co-op', description_en: 'Record sales' }),
@@ -60,22 +66,25 @@ const DATA = {
 }
 
 const SITE = {
-  sections: { hero: { title_mr: 'अमृत पेठ', title_en: 'AMRUT Peth Direct Market' } },
+  sections: {
+    hero: {
+      title_mr: 'अमृत पेठ', title_en: 'AMRUT Peth Direct Market', tagline_en: 'For local makers',
+      primary_cta_en: 'Register your interest', secondary_cta_en: 'Explore the market',
+    },
+  },
   collections: {
     categories: [{ id: 3, name_mr: 'अन्न', name_en: 'Processed food' }],
-    successStories: [
-      { id: 1, title_mr: 'गोष्ट १', title_en: 'Story one', story_en: 'First', person_en: 'Asha', place_en: 'Pune', image: null },
-      { id: 2, title_mr: 'गोष्ट २', title_en: 'Story two', story_en: 'Second', place_en: 'Nashik', image: null },
-      { id: 3, title_mr: 'गोष्ट ३', title_en: 'Story three', story_en: 'Third', image: null },
-    ],
   },
 }
+
+const heroNav = vi.fn()
 
 function Page() {
   const [district, setDistrict] = useState(null)
   return (
     <SiteContentProvider>
       <ThetBajarProvider>
+        <HeroSection onNavigate={heroNav} />
         <StoriesCarousel />
         <EventsCounter />
         <HighlightBanners />
@@ -87,11 +96,11 @@ function Page() {
   )
 }
 
-function setup({ site = SITE, route = '/' } = {}) {
+function setup({ site = SITE, route = '/', data = DATA } = {}) {
   markers.splice(0)
   sessionStorage.clear()
   const calls = mockApi({
-    'GET /public/thet-bajar': DATA,
+    'GET /public/thet-bajar': data,
     'GET /public/site': site,
     'POST /public/visits': { total_visitors: 1000124, counted: true },
     'GET /public/forms/vendor_registration': { key: 'vendor_registration', title: 'Stall booking form', fields: BOOKING_FIELDS },
@@ -108,11 +117,21 @@ function setup({ site = SITE, route = '/' } = {}) {
 }
 
 describe('home page: Bajar Peth sections', () => {
-  it('opens with the success stories carousel: photos, districts, paging', async () => {
+  it('opens with the hero banner, whose buttons lead to events and stories', async () => {
     const { user } = setup()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Success stories from the market' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'AMRUT Peth Direct Market' })).toBeInTheDocument()
+    expect(screen.getByText('For local makers')).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Register your interest' }))
+    expect(heroNav).toHaveBeenLastCalledWith('upcoming-events')
+    await user.click(screen.getByRole('link', { name: 'Explore the market' }))
+    expect(heroNav).toHaveBeenLastCalledWith('success-stories')
+  })
+
+  it('shows completed events in the stories carousel: photos, districts, paging', async () => {
+    const { user } = setup()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Success stories from the market' })).toBeInTheDocument()
     const carousel = screen.getByRole('region', { name: 'Success stories from the market' })
-    expect(within(carousel).getByRole('heading', { name: 'Story one' })).toBeInTheDocument()
+    expect(await within(carousel).findByRole('heading', { name: 'Story one' })).toBeInTheDocument()
     expect(within(carousel).getByText('Pune')).toBeInTheDocument()
     await user.click(within(carousel).getByRole('button', { name: 'Next story' }))
     expect(within(carousel).getByRole('heading', { name: 'Story two' })).toBeInTheDocument()
@@ -124,10 +143,11 @@ describe('home page: Bajar Peth sections', () => {
     expect(within(carousel).getByRole('heading', { name: 'Story one' })).toBeInTheDocument()
   })
 
-  it('shows the latest events while no stories are published', async () => {
-    setup({ site: { ...SITE, collections: { ...SITE.collections, successStories: [] } } })
+  it('explains the empty carousel until an event is completed', async () => {
+    setup({ data: { ...DATA, stories: [] } })
     const carousel = await screen.findByRole('region', { name: 'Success stories from the market' })
-    expect(await within(carousel).findByRole('heading', { name: 'Diwali Bajar' })).toBeInTheDocument()
+    expect(await within(carousel).findByText('Stories will appear here once exhibitions are completed.')).toBeInTheDocument()
+    expect(within(carousel).queryByRole('button', { name: 'Next story' })).not.toBeInTheDocument()
   })
 
   it('counts up total events, participants and visitors, counting this visit once', async () => {

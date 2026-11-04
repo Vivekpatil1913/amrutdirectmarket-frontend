@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Icon from '../ui/Icon'
 import { mediaUrl } from '../../services/config'
 import { useLanguage } from '../../i18n/LanguageContext'
-import { useCollection, useSection } from '../../content/SiteContent'
+import { useSection } from '../../content/SiteContent'
 import { useThetBajar } from '../../content/ThetBajarData'
 import { fmtDateRange } from './format'
 import fallbackImage from '../../assets/market-stall.jpg'
@@ -12,29 +12,22 @@ const AUTOPLAY_MS = 6000
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-// The landing section: success stories from the latest events (photo, story,
-// person and district), one slide at a time. Until stories are published it
-// shows the latest events instead, so the top of the page is never empty.
-// Auto-advances unless the visitor hovers, focuses inside it or prefers
+// Success stories: one slide per completed event (photo, short story, district
+// and dates), newest first. Auto-advances unless the visitor hovers, focuses inside it or prefers
 // reduced motion.
 export default function StoriesCarousel() {
   const { t, num, lang } = useLanguage()
   const site = useSection('hero')
-  const stories = useCollection('successStories')
-  const { highlights } = useThetBajar()
+  const { stories, status } = useThetBajar()
   const ui = t.tbp.stories
 
-  const slides = useMemo(() => {
-    if (stories.length) {
-      return stories.map(s => ({
-        id: `s-${s.id}`, title: s.title, text: s.story, image: s.image, person: s.person, district: s.place,
-      }))
-    }
-    return highlights.map(e => ({
-      id: `e-${e.id}`, title: e.title, text: e.description, image: e.cover_url, district: e.district_name,
-      when: fmtDateRange(e.start_date, e.end_date, lang), event: true,
-    }))
-  }, [stories, highlights, lang])
+  const slides = useMemo(
+    () => stories.map(e => ({
+      id: e.id, title: e.title, text: e.story, image: e.cover_url, district: e.district_name,
+      when: fmtDateRange(e.start_date, e.end_date, lang),
+    })),
+    [stories, lang]
+  )
 
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -61,8 +54,10 @@ export default function StoriesCarousel() {
             <span className="eyebrow__dot" aria-hidden="true" />
             {site.title || ui.badge}
           </p>
-          <h1 id="stories-title" className="section__title">{ui.title}</h1>
+          <h2 id="stories-title" className="section__title">{ui.title}</h2>
         </header>
+
+        {status === 'ready' && !count && <p className="tb-empty">{ui.empty}</p>}
 
         {slide && (
           <div
@@ -88,13 +83,8 @@ export default function StoriesCarousel() {
                     {slide.district}
                   </p>
                 )}
-                <h2 className="tb-slide__title">{slide.title}</h2>
+                <h3 className="tb-slide__title">{slide.title}</h3>
                 {slide.text && <p className="tb-slide__text">{slide.text}</p>}
-                {slide.person && (
-                  <p className="tb-slide__who">
-                    <Icon name="users" size={16} /> {slide.person}
-                  </p>
-                )}
                 {slide.when && (
                   <p className="tb-slide__who">
                     <Icon name="calendar" size={16} /> {ui.fromEvent} · {slide.when}

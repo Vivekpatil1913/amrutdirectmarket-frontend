@@ -1,7 +1,7 @@
 import {
   Activity, BadgeCheck, Building2, CalendarDays, ClipboardList, Contact2, FileText, FormInput, Gauge,
   Handshake, Image, Images, Inbox, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Map as MapIcon, MapPinned, Menu,
-  Quote, Settings, ShieldCheck, Sparkles, Stamp, Tags, UserCheck, Users, Zap,
+  Settings, ShieldCheck, Sparkles, Stamp, Tags, UserCheck, Users, Zap,
 } from 'lucide-react'
 import { COLLECTION_UI } from './collections.js'
 
@@ -50,7 +50,6 @@ export const NAV_GROUPS = [
     items: [
       { ...c('categories'), icon: Tags },
       { ...c('highlights'), icon: Sparkles },
-      { ...c('success-stories'), icon: Quote },
     ],
   },
   {
