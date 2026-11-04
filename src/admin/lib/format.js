@@ -16,7 +16,7 @@ export const ENQUIRY_STATUS = {
   archived: { label: 'Archived', tone: 'neutral', color: '#94a3b8' },
 }
 
-export const ROLE_LABEL = { superadmin: 'Super Admin', admin: 'Admin', editor: 'Editor', district_manager: 'District Manager' }
+export const ROLE_LABEL = { superadmin: 'Super Admin', admin: 'Admin', editor: 'Editor', district_manager: 'District Manager', divisional_manager: 'Divisional Manager' }
 
 export const initials = (name = '') =>
   name

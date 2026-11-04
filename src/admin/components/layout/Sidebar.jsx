@@ -7,7 +7,7 @@ import { initials } from '../../lib/format.js'
 // Sidebar from the reference admin: dark warm rail, grouped navigation,
 // signed-in user and sign-out at the foot.
 export function Sidebar({ collapsed, mobileOpen, onMobileClose }) {
-  const { user, logout, can, isPortal, isManager } = useAdminAuth()
+  const { user, logout, can, isPortal, isManager, isDivisional, canApprove } = useAdminAuth()
   const { pathname } = useLocation()
 
   // Exact match, or the deepest nav entry the path sits under — so
@@ -29,14 +29,14 @@ export function Sidebar({ collapsed, mobileOpen, onMobileClose }) {
           {!collapsed && (
             <div>
               <div className="a-sidebar-title">AMRUT Peth Direct Market</div>
-              <div className="a-sidebar-subtitle">{isManager ? 'District Manager Portal' : 'CMS Admin'}</div>
+              <div className="a-sidebar-subtitle">{isManager ? 'District Manager Portal' : isDivisional ? 'Divisional Manager Portal' : 'CMS Admin'}</div>
             </div>
           )}
         </div>
 
         <nav className="a-sidebar-nav" aria-label="Admin navigation">
           {NAV_GROUPS.map(group => {
-            const items = group.items.filter(i => navVisible(i, { can, isPortal }))
+            const items = group.items.filter(i => navVisible(i, { can, isPortal, canApprove }))
             if (!items.length) return null
             return (
               <div key={group.label} className="a-nav-group">

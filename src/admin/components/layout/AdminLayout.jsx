@@ -85,16 +85,16 @@ export function RequireRole({ role, children }) {
 // Layout route for the website CMS. District managers have no CMS and are
 // sent to their portal instead of seeing a dead end.
 export function CmsRoutes() {
-  const { can, isManager } = useAdminAuth()
-  if (isManager) return <Navigate to="/admin/portal" replace />
+  const { can, isManager, isDivisional } = useAdminAuth()
+  if (isManager || isDivisional) return <Navigate to="/admin/portal" replace />
   if (!can('editor')) return <NoAccess />
   return <Outlet />
 }
 
 // Layout route for the Thet Bajar Peth portal (district managers and super
 // admins); `role` narrows it further, e.g. to super admins.
-export function PortalRoutes({ role }) {
-  const { can, isPortal } = useAdminAuth()
-  if (!isPortal || (role && !can(role))) return <NoAccess />
+export function PortalRoutes({ role, approver }) {
+  const { can, isPortal, canApprove } = useAdminAuth()
+  if (!isPortal || (role && !can(role)) || (approver && !canApprove)) return <NoAccess />
   return <Outlet />
 }

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api, clearToken, getToken, setToken, UNAUTHORIZED_EVENT } from '../api/client.js'
-import { canRole, isManager, isPortalUser } from '../lib/roles.js'
+import { canApprove, canRole, isDivisional, isManager, isPortalUser } from '../lib/roles.js'
 
 const AdminAuthContext = createContext(null)
 
@@ -63,6 +63,8 @@ export function AdminAuthProvider({ children }) {
       can: role => canRole(user, role),
       isPortal: isPortalUser(user),
       isManager: isManager(user),
+      isDivisional: isDivisional(user),
+      canApprove: canApprove(user),
     }),
     [user, loading, expired, login, logout, updateUser]
   )

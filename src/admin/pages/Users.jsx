@@ -9,13 +9,15 @@ import { Badge, Switch } from '../components/ui/Badge.jsx'
 import { useToast } from '../components/ui/Toast.jsx'
 import { PageHeader, Tabs } from '../components/ui/ViewRow.jsx'
 import { fmtStamp, ROLE_LABEL } from '../lib/format.js'
+import { DIVISIONS } from '../lib/roles.js'
 
-const EMPTY = { name: '', email: '', role: 'editor', district_id: '', is_active: true, password: '' }
+const EMPTY = { name: '', email: '', role: 'editor', district_id: '', division: '', is_active: true, password: '' }
 const ROLE_DESC = {
   superadmin: 'Everything, including managing admin users',
   admin: 'All content, settings, deleting and restoring records',
   editor: 'Create, edit and publish content; cannot delete or change settings',
   district_manager: 'Runs one district in the Bajar Peth portal: events, stall quotas, applicants, sponsors and event media. No website CMS access.',
+  divisional_manager: 'Runs every district of one division in the Bajar Peth portal, and approves its events and success stories. No website CMS access.',
 }
 
 function validate(form, isNew) {
@@ -23,6 +25,7 @@ function validate(form, isNew) {
   if (form.name.trim().length < 2) e.name = 'Name must contain at least 2 characters'
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) e.email = 'Enter a valid email address'
   if (form.role === 'district_manager' && !form.district_id) e.district_id = 'Choose the district this manager runs'
+  if (form.role === 'divisional_manager' && !form.division) e.division = 'Choose the division this manager runs'
   if (isNew || form.password) {
     if (form.password.length < 8) e.password = 'Password must contain at least 8 characters'
     else if (!/[A-Za-z]/.test(form.password) || !/[0-9]/.test(form.password)) e.password = 'Password must contain a letter and a number'
@@ -71,7 +74,7 @@ export default function Users() {
 
   function openEdit(row) {
     setEditId(row.id)
-    setForm({ name: row.name, email: row.email, role: row.role, district_id: row.district_id ?? '', is_active: row.is_active, password: '' })
+    setForm({ name: row.name, email: row.email, role: row.role, district_id: row.district_id ?? '', division: row.division ?? '', is_active: row.is_active, password: '' })
     setErrors({})
     setShowPwd(false)
     setFormOpen(true)
@@ -91,6 +94,7 @@ export default function Users() {
           name: form.name.trim(),
           email: form.email.trim(),
           district_id: form.role === 'district_manager' ? Number(form.district_id) : null,
+          division: form.role === 'divisional_manager' ? form.division : null,
         }
         if (editId) await api.put(`/admin/users/${editId}`, body)
         else await api.post('/admin/users', body)
@@ -135,8 +139,9 @@ export default function Users() {
       label: 'Role',
       render: (v, r) => (
         <>
-          <Badge tone={v === 'superadmin' ? 'accent' : v === 'admin' ? 'info' : v === 'district_manager' ? 'warn' : 'neutral'}>{ROLE_LABEL[v]}</Badge>
+          <Badge tone={v === 'superadmin' ? 'accent' : v === 'admin' ? 'info' : v === 'district_manager' || v === 'divisional_manager' ? 'warn' : 'neutral'}>{ROLE_LABEL[v]}</Badge>
           {v === 'district_manager' && <span className="a-row-sub">{districtName(r.district_id)}</span>}
+          {v === 'divisional_manager' && <span className="a-row-sub">{DIVISIONS[r.division]}</span>}
         </>
       ),
     },
@@ -238,6 +243,16 @@ export default function Users() {
             </select>
             <span className="a-field-note">{ROLE_DESC[form.role]}</span>
           </div>
+          {form.role === 'divisional_manager' && (
+            <div className={`a-field ${errors.division ? 'has-error' : ''}`}>
+              <label className="a-label a-label-required" htmlFor="u-division">Division</label>
+              <select id="u-division" className="a-input" value={form.division} onChange={e => set('division', e.target.value)}>
+                <option value="">Choose a division</option>
+                {Object.entries(DIVISIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+              {errors.division ? <span className="a-field-error">{errors.division}</span> : <span className="a-field-note">The manager sees and approves only this division's districts.</span>}
+            </div>
+          )}
           {form.role === 'district_manager' && (
             <div className={`a-field ${errors.district_id ? 'has-error' : ''}`}>
               <label className="a-label a-label-required" htmlFor="u-district">District</label>

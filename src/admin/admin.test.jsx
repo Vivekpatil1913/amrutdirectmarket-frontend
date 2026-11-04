@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import AdminApp from './AdminApp.jsx'
@@ -14,6 +14,7 @@ const USERS = {
   superadmin: { id: 1, name: 'Super Admin', email: 'sa@test.local', role: 'superadmin', districtId: null },
   editor: { id: 2, name: 'Ed Itor', email: 'ed@test.local', role: 'editor', districtId: null },
   district_manager: { id: 3, name: 'DM Pune', email: 'dm@test.local', role: 'district_manager', districtId: 26 },
+  divisional_manager: { id: 4, name: 'Div Pune', email: 'div@test.local', role: 'divisional_manager', districtId: null, division: 'pune' },
 }
 const PUNE = { id: 26, code: 'pune', name_mr: 'पुणे', name_en: 'Pune', lat: 18.52, lng: 73.85, is_active: true }
 const page = (data = []) => ({ data, meta: { total: data.length, page: 1, pageSize: 10, totalPages: 1 } })
@@ -39,6 +40,7 @@ function renderAdmin(path, { as, api = {} } = {}) {
     'GET /admin/portal/meta': { uploadMaxMb: 5 },
     'GET /admin/analytics': REPORT,
     'GET /admin/events': page(),
+    'GET /admin/success-stories': page(),
     'GET /admin/registrations': page(),
     'GET /admin/sponsors': page(),
     'GET /admin/forms/vendor_registration': { key: 'vendor_registration', title: 'Stall booking form', fields: BOOKING_FIELDS },
@@ -93,6 +95,34 @@ describe('role-based routing', () => {
     expect(navLinks()).toEqual(expect.arrayContaining(['Dashboard', 'Admin Users', 'Applicants', 'Event Approvals', 'Sponsor Approvals', 'Form Builder', 'Districts']))
   })
 
+  it('gives a divisional manager the portal and event approvals, but no CMS or super admin tools', async () => {
+    renderAdmin('/admin/dashboard', { as: 'divisional_manager' })
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/admin/portal'))
+    await waitFor(() => expect(navLinks()).toEqual(expect.arrayContaining(['Event Approvals', 'Success Stories'])))
+    for (const hidden of ['Dashboard', 'Page Sections', 'Admin Users', 'Form Builder', 'Sponsor Approvals', 'Districts']) {
+      expect(navLinks()).not.toContain(hidden)
+    }
+  })
+
+  it('offers story approval to approvers only', async () => {
+    const story = {
+      id: 5, event_id: 1, title_en: 'Fair', story_en: 'Sold out', district_name_en: 'Pune', approval_status: 'pending',
+      image: { media_id: null, url: '' }, submitted_at: '2026-11-01T10:00:00Z', created_by_name: 'DM Pune',
+    }
+    const api = { 'GET /admin/success-stories': page([story]) }
+    renderAdmin('/admin/portal/stories', { as: 'district_manager', api })
+    expect(await screen.findByText('Sold out')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    cleanup()
+    renderAdmin('/admin/portal/stories', { as: 'divisional_manager', api })
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument()
+  })
+
+  it('keeps event approvals from a district manager', async () => {
+    renderAdmin('/admin/portal/event-approvals', { as: 'district_manager' })
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Event Approvals' })).not.toBeInTheDocument())
+  })
+
   it('asks signed-out visitors to sign in, then lands each role on its home', async () => {
     const { user } = renderAdmin('/admin/portal', {
       api: { 'POST /auth/login': { token: 't', user: USERS.district_manager }, 'GET /auth/me': USERS.district_manager },
@@ -109,6 +139,7 @@ describe('role-based routing', () => {
     const ctx = role => ({
       can: r => ({ editor: 1, admin: 2, superadmin: 3 }[role] ?? 0) >= { editor: 1, admin: 2, superadmin: 3 }[r],
       isPortal: role === 'superadmin' || role === 'district_manager',
+      canApprove: role === 'superadmin',
     })
     const items = NAV_GROUPS.flatMap(g => g.items)
     const visible = role => items.filter(i => navVisible(i, ctx(role))).map(i => i.label)
@@ -189,7 +220,7 @@ describe('portal forms', () => {
       event_time: '10 AM – 8 PM', contact_phone: '9822012345', sponsor_name: 'Pune Agro Co-op', sponsor_logo_media_id: null,
       cover_media_id: null, total_stalls: 20, quotas: { ews: 5, sponsored: 0 }, status: 'published',
     })
-    expect(await screen.findByText('Event sent to the super admin for approval')).toBeInTheDocument()
+    expect(await screen.findByText('Event sent for approval')).toBeInTheDocument()
   }, 15000)
 
   it('lets a super admin approve events, and requires a reason to reject', async () => {

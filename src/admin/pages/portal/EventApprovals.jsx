@@ -10,7 +10,8 @@ import { fmtStamp } from '../../lib/format.js'
 import { mediaUrl } from '../../../services/config.js'
 import { dateRange, eventTitle, QUOTA_LABEL, QUOTA_TYPES } from '../../lib/portal.js'
 
-// Super admin approval queue: events district managers created or changed,
+// Approval queue for divisional managers and super admins: events district
+// managers created or changed,
 // oldest submission first. Approved events appear on the website for stall
 // bookings (with their sponsor in the marquee); rejected ones go back to the
 // district manager with the reason.

@@ -1,7 +1,7 @@
 import {
   Activity, BadgeCheck, Building2, CalendarDays, ClipboardList, Contact2, FileText, FormInput, Gauge,
   Handshake, Image, Images, Inbox, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Map as MapIcon, MapPinned, Menu,
-  Settings, ShieldCheck, Sparkles, Stamp, Tags, UserCheck, Users, Zap,
+  Quote, Settings, ShieldCheck, Sparkles, Stamp, Tags, UserCheck, Users, Zap,
 } from 'lucide-react'
 import { COLLECTION_UI } from './collections.js'
 
@@ -20,13 +20,14 @@ export const NAV_GROUPS = [
       { to: '/admin/portal/applicants', icon: UserCheck, label: 'Applicants', portal: true },
       { to: '/admin/portal/sponsors', icon: Handshake, label: 'Local Sponsors', portal: true },
       { to: '/admin/portal/media', icon: Images, label: 'Event Media', portal: true },
+      { to: '/admin/portal/stories', icon: Quote, label: 'Success Stories', portal: true },
       { to: '/admin/portal/analytics', icon: MapIcon, label: 'GIS Analytics', portal: true },
     ],
   },
   {
-    label: 'Super Admin',
+    label: 'Moderation',
     items: [
-      { to: '/admin/portal/event-approvals', icon: Stamp, label: 'Event Approvals', portal: true, role: 'superadmin' },
+      { to: '/admin/portal/event-approvals', icon: Stamp, label: 'Event Approvals', portal: true, approver: true },
       { to: '/admin/portal/moderation', icon: ShieldCheck, label: 'Sponsor Approvals', portal: true, role: 'superadmin' },
       { to: '/admin/portal/form-builder', icon: FormInput, label: 'Form Builder', portal: true, role: 'superadmin' },
       { to: '/admin/portal/districts', icon: MapPinned, label: 'Districts', portal: true, role: 'superadmin' },
@@ -83,8 +84,10 @@ const EXTRA = [
 ]
 
 // Whether a nav item is offered to the signed-in user.
-export const navVisible = (item, { can, isPortal }) =>
-  item.portal ? isPortal && (!item.role || can(item.role)) : can(item.role ?? 'editor')
+export const navVisible = (item, { can, isPortal, canApprove }) => {
+  if (item.approver) return canApprove
+  return item.portal ? isPortal && (!item.role || can(item.role)) : can(item.role ?? 'editor')
+}
 
 // Breadcrumb trail for the current path: longest matching nav entry wins.
 export function trailFor(pathname) {

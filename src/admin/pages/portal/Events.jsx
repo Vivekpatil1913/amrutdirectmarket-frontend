@@ -21,7 +21,7 @@ const EMPTY = {
   district_id: '', title_mr: '', title_en: '', description_mr: '', description_en: '', venue_mr: '', venue_en: '',
   city_mr: '', city_en: '', start_date: '', end_date: '', event_time: '', venue_map_link: '', contact_phone: '',
   sponsor_name: '', sponsor_logo: NO_IMAGE, total_stalls: '', ews: 0, sponsored: 0,
-  status: 'published', registration_open: true, cover: NO_IMAGE, story_mr: '', story_en: '',
+  status: 'published', registration_open: true, cover: NO_IMAGE,
 }
 
 const isWhole = v => v !== '' && Number.isInteger(Number(v)) && Number(v) >= 0
@@ -55,7 +55,8 @@ export function validateEvent(form, { needDistrict }) {
 }
 
 // "Create Event (Bajar Peth)": district managers create their district's
-// events, which reach the website once a super admin approves them; super
+// events, which reach the website once approved by a divisional manager or
+// super admin; those two
 // admins manage every district's events (theirs need no approval).
 export default function Events() {
   const toast = useToast()
@@ -116,7 +117,6 @@ export default function Events() {
       total_stalls: String(QUOTA_TYPES.reduce((n, q) => n + total(q), 0)), ews: total('ews'), sponsored: total('sponsored'),
       status: row.status, registration_open: row.registration_open,
       cover: { media_id: row.cover_media_id, url: row.cover_url || '' },
-      story_mr: row.story_mr ?? '', story_en: row.story_en ?? '',
     })
     setErrors({})
     setFormOpen(true)
@@ -143,7 +143,7 @@ export default function Events() {
         if (editing) await api.put(`/admin/events/${editing.id}`, body)
         else await api.post('/admin/events', body)
         toast.show(
-          isManager ? 'Event sent to the super admin for approval' : editing ? 'Event updated' : 'Event created',
+          isManager ? 'Event sent for approval' : editing ? 'Event updated' : 'Event created',
           'ok'
         )
         setFormOpen(false)
@@ -252,7 +252,7 @@ export default function Events() {
       <PageHeader
         title={title}
         desc={isManager
-          ? `Create the Bajar Peth events of ${districtName(myDistrict)}. A new or edited event appears on the website for stall bookings once a super admin approves it.`
+          ? `Create the Bajar Peth events of ${districtName(myDistrict)}. A new or edited event appears on the website for stall bookings once it is approved.`
           : 'Bajar Peth events in every district, their approval and stall availability.'}
       />
       <Tabs value={tab} onChange={v => { setTab(v); setPage(1) }} tabs={[{ value: 'active', label: 'Events' }, { value: 'trash', label: 'Deleted' }]} />
@@ -371,8 +371,6 @@ export default function Events() {
 
           {field('description_mr', 'Event highlights / description (Marathi)', <textarea id="ev-description_mr" className="a-input a-textarea" rows={3} maxLength={2000} value={form.description_mr} onChange={e => set('description_mr', e.target.value)} />)}
           {field('description_en', 'Event highlights / description (English)', <textarea id="ev-description_en" className="a-input a-textarea" rows={3} maxLength={2000} value={form.description_en} onChange={e => set('description_en', e.target.value)} />)}
-          {field('story_mr', 'Success story (Marathi)', text('story_mr', { maxLength: 100 }), { note: `Shown on the home page once the event is completed. ${form.story_mr.length}/100` })}
-          {field('story_en', 'Success story (English)', text('story_en', { maxLength: 100 }), { note: `${form.story_en.length}/100` })}
 
           <div className="a-form-grid a-form-grid-2">
             {field('status', 'Status', (

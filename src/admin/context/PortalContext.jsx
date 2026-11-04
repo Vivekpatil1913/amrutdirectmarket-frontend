@@ -24,6 +24,8 @@ export function PortalProvider({ children }) {
     const byId = new Map(state.districts.map(d => [d.id, d]))
     return {
       ...state,
+      // A divisional manager works with the districts of one division.
+      districts: user?.role === 'divisional_manager' ? state.districts.filter(d => d.division === user.division) : state.districts,
       reload: load,
       districtById: id => byId.get(id),
       // The manager's own district; null for a (statewide) super admin.

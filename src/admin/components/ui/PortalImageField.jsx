@@ -8,7 +8,7 @@ const TYPES = 'image/jpeg,image/png,image/webp,image/gif'
 // Image picker for portal forms (event covers, sponsor logos). Uploads go
 // through the portal's own media endpoint, which district managers may use;
 // the value is { media_id, url }.
-export function PortalImageField({ id, label, value, onChange, error, hint, maxMb = 5, types = TYPES, typesLabel }) {
+export function PortalImageField({ id, label, value, onChange, error, hint, maxMb = 5, types = TYPES, typesLabel, uploadPath = '/admin/event-media/upload' }) {
   const input = useRef(null)
   const [progress, setProgress] = useState(null)
   const [failure, setFailure] = useState('')
@@ -30,7 +30,7 @@ export function PortalImageField({ id, label, value, onChange, error, hint, maxM
     try {
       const fd = new FormData()
       fd.append('file', file)
-      const res = await api.upload('/admin/event-media/upload', fd, setProgress)
+      const res = await api.upload(uploadPath, fd, setProgress)
       onChange({ media_id: res.data.media_id, url: res.data.url })
     } catch (err) {
       setFailure(err.message)
