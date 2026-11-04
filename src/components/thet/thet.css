@@ -439,7 +439,6 @@
   position: absolute;
   top: var(--s-4);
   right: var(--s-4);
-  z-index: 500; /* above the Leaflet panes */
   width: min(260px, calc(100% - 32px));
   padding: var(--s-4) var(--s-5);
   background: var(--surface);
@@ -486,6 +485,12 @@
     margin-top: var(--s-3);
   }
 }
+.tb-map__note {
+  margin: var(--s-2) 0 0;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
 .tb-map__list {
   display: flex;
   flex-wrap: wrap;
@@ -499,6 +504,7 @@
   margin-right: var(--s-1);
 }
 .tb-chip {
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);

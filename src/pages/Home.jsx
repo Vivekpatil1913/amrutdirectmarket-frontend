@@ -10,19 +10,19 @@ import { useSectionNav } from '../components/layout/Header'
 import { useReveal } from '../hooks/useReveal'
 import { useLanguage } from '../i18n/LanguageContext'
 import { useSite } from '../content/SiteContent'
-import { ThetBajarProvider, useThetBajar } from '../content/ThetBajarData'
+import { ThetBajarProvider, useDistrictFilter, useThetBajar } from '../content/ThetBajarData'
 
 function Sections() {
   const { lang } = useLanguage()
   const { data } = useSite()
   const live = useThetBajar()
   const goTo = useSectionNav()
-  // The district picked on the map filters the upcoming events.
-  const [district, setDistrict] = useState(null)
+  // The district linked from the map filters the upcoming events.
+  const { district, clear } = useDistrictFilter()
   // The event whose booking popup is open; highlights and the grid both open it.
   const [booking, setBooking] = useState(null)
   // Re-scan when content (re)loads so newly rendered items animate in too.
-  useReveal([lang, data, live.status, district])
+  useReveal([lang, data, live.status, district?.id])
 
   return (
     <>
@@ -30,9 +30,9 @@ function Sections() {
       <StoriesCarousel />
       <EventsCounter />
       <HighlightBanners onBook={setBooking} />
-      <EventsSection district={district} onClearDistrict={() => setDistrict(null)} booking={booking} onBook={setBooking} />
+      <EventsSection district={district} onClearDistrict={clear} booking={booking} onBook={setBooking} />
       <SponsorMarquee />
-      <DistrictMap selected={district} onSelect={setDistrict} />
+      <DistrictMap selected={district} />
     </>
   )
 }

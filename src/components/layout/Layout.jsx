@@ -57,7 +57,7 @@ function Content() {
 }
 
 function Shell() {
-  const { pathname, hash } = useLocation()
+  const { pathname, search, hash } = useLocation()
   const { lang, switching } = useLanguage()
   const { status } = useSite()
   const ready = status !== 'loading' && status !== 'error'
@@ -87,7 +87,7 @@ function Shell() {
       mo.disconnect()
       window.clearTimeout(timer)
     }
-  }, [pathname, hash, ready])
+  }, [pathname, search, hash, ready])
 
   return (
     <div className={`app lang-${lang}${switching ? ' is-switching' : ''}`}>

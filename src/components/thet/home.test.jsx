@@ -3,7 +3,7 @@ import { screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { Route, Routes } from 'react-router-dom'
-import { ThetBajarProvider } from '../../content/ThetBajarData'
+import { ThetBajarProvider, useDistrictFilter } from '../../content/ThetBajarData'
 import { SiteContentProvider } from '../../content/SiteContent'
 import EventsCounter from './EventsCounter'
 import EventsSection from './EventsSection'
@@ -14,23 +14,6 @@ import HighlightBanners from './HighlightBanners'
 import DistrictMap from './DistrictMap'
 import { mockApi, renderSite } from '../../test/utils'
 import { BOOKING_FIELDS } from '../../test/bookingForm'
-
-// Leaflet replaced by a recorder: markers keep their options and click handler.
-const markers = []
-vi.mock('leaflet', () => {
-  const chain = { addTo: () => chain, fitBounds: () => chain, remove: () => {}, clearLayers: () => markers.splice(0) }
-  return {
-    default: {
-      map: () => chain,
-      tileLayer: () => chain,
-      layerGroup: () => chain,
-      circleMarker: (latlng, opts) => {
-        const m = { latlng, opts, handlers: {}, bindTooltip(t) { m.tooltip = t; return m }, on(e, fn) { m.handlers[e] = fn; return m }, addTo() { markers.push(m); return m } }
-        return m
-      },
-    },
-  }
-})
 
 const event = (id, over = {}) => ({
   id, district_id: 26, title_mr: `प्रदर्शन ${id}`, title_en: `Exhibition ${id}`, venue_mr: 'शिवाजीनगर', venue_en: 'Shivajinagar',
@@ -81,25 +64,32 @@ const SITE = {
 const heroNav = vi.fn()
 
 function Page() {
-  const [district, setDistrict] = useState(null)
   const [booking, setBooking] = useState(null)
   return (
     <SiteContentProvider>
       <ThetBajarProvider>
-        <HeroSection onNavigate={heroNav} />
-        <StoriesCarousel />
-        <EventsCounter />
-        <HighlightBanners onBook={setBooking} />
-        <EventsSection district={district} onClearDistrict={() => setDistrict(null)} booking={booking} onBook={setBooking} />
-        <SponsorMarquee />
-        <DistrictMap selected={district} onSelect={setDistrict} />
+        <Sections booking={booking} setBooking={setBooking} />
       </ThetBajarProvider>
     </SiteContentProvider>
   )
 }
 
+function Sections({ booking, setBooking }) {
+  const { district, clear } = useDistrictFilter()
+  return (
+    <>
+      <HeroSection onNavigate={heroNav} />
+      <StoriesCarousel />
+      <EventsCounter />
+      <HighlightBanners onBook={setBooking} />
+      <EventsSection district={district} onClearDistrict={clear} booking={booking} onBook={setBooking} />
+      <SponsorMarquee />
+      <DistrictMap selected={district} />
+    </>
+  )
+}
+
 function setup({ site = SITE, route = '/', data = DATA } = {}) {
-  markers.splice(0)
   sessionStorage.clear()
   const calls = mockApi({
     'GET /public/thet-bajar': data,
@@ -262,30 +252,66 @@ describe('home page: Bajar Peth sections', () => {
     expect(await screen.findByRole('dialog', { name: 'Exhibition 1' })).toBeInTheDocument()
   })
 
-  it('plots every district with the number of events organised, on hover and on click', async () => {
-    const { user } = setup()
-    await waitFor(() => expect(markers).toHaveLength(3))
-    const pune = markers.find(m => m.tooltip.startsWith('Pune'))
-    expect(pune.tooltip).toBe('Pune · 5 events organised')
-    expect(pune.opts.fillColor).toBe('#d96922')
-    expect(markers.find(m => m.tooltip.startsWith('Akola')).tooltip).toBe('Akola · No events yet')
+  it('draws all 36 districts, labelling each one and highlighting those with events', async () => {
+    setup()
+    const pune = await screen.findByRole('button', { name: 'Pune: 5 events organised' })
+    expect(document.querySelectorAll('.mh-svg path')).toHaveLength(36)
+    expect(pune).toHaveClass('is-active')
+    expect(pune.querySelector('title')).toHaveTextContent('Pune: 5 events organised')
+    const akola = screen.getByRole('img', { name: 'Akola: No events yet' })
+    expect(akola).not.toHaveClass('is-active')
+    expect(akola).not.toHaveAttribute('tabindex')
+  })
 
-    markers.find(m => m.tooltip.startsWith('Nashik')).handlers.click()
+  it('shows a popover on hover, and none for a district without events', async () => {
+    setup()
+    const pune = await screen.findByRole('button', { name: /^Pune:/ })
+    fireEvent.mouseEnter(pune)
+    const info = await screen.findByRole('complementary', { name: /Pune/ })
+    expect(within(info).getByTestId('district-count')).toHaveTextContent('5')
+    fireEvent.mouseEnter(screen.getByRole('img', { name: /^Akola:/ }))
+    expect(screen.queryByRole('complementary', { name: /Akola/ })).not.toBeInTheDocument()
+  })
+
+  it('links from the popover to the district\'s filtered events', async () => {
+    const { user } = setup()
+    await user.click(await screen.findByRole('button', { name: /^Nashik:/ }))
     const info = await screen.findByRole('complementary', { name: /Nashik/ })
-    expect(within(info).getByTestId('district-count')).toHaveTextContent('1')
-    expect(within(info).getByText('Events organised')).toBeInTheDocument()
-    // The upcoming events list follows the picked district.
+    const link = within(info).getByRole('link', { name: /See events in Nashik/ })
+    expect(link).toHaveAttribute('href', '/?district=nashik#upcoming-events')
+    await user.click(link)
     const heading = await screen.findByRole('heading', { name: 'Exhibitions in Nashik' })
     const section = heading.closest('section')
     expect(within(section).queryByText('Exhibition 1')).not.toBeInTheDocument()
     expect(within(section).getByText('Exhibition 3')).toBeInTheDocument()
-
     await user.click(within(section).getByRole('button', { name: /Show all districts/ }))
-    expect(screen.getByText('Exhibition 1')).toBeInTheDocument()
+    expect(await screen.findByText('Exhibition 1')).toBeInTheDocument()
+  })
 
-    // The chip list is the keyboard route to the same selection.
-    await user.click(screen.getByRole('button', { name: /^Pune/ }))
-    expect(within(await screen.findByRole('complementary', { name: /Pune/ })).getByTestId('district-count')).toHaveTextContent('5')
+  it('opens a filtered list straight from its link', async () => {
+    setup({ route: '/?district=nashik#upcoming-events' })
+    expect(await screen.findByRole('heading', { name: 'Exhibitions in Nashik' })).toBeInTheDocument()
+  })
+
+  it('works from the keyboard: Enter opens the popover, Escape closes it', async () => {
+    const { user } = setup()
+    const nashik = await screen.findByRole('button', { name: /^Nashik:/ })
+    nashik.focus()
+    await user.keyboard('{Enter}')
+    await screen.findByRole('complementary', { name: /Nashik/ })
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('complementary', { name: /Nashik/ })).not.toBeInTheDocument()
+    expect(nashik).toHaveFocus()
+  })
+
+  it('zooms with the buttons', async () => {
+    const { user } = setup()
+    await screen.findByRole('button', { name: /^Pune:/ })
+    const out = screen.getByRole('button', { name: 'Zoom out' })
+    expect(out).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Zoom in' }))
+    expect(out).toBeEnabled()
+    expect(document.querySelector('.mh-svg g').getAttribute('transform')).toContain('scale(1.6)')
   })
 
   it('runs an infinite sponsor marquee whose duplicate copy is hidden', async () => {

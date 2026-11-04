@@ -72,7 +72,7 @@ export default function EventsSection({ district, onClearDistrict, booking, onBo
   const current = Math.min(page, Math.max(pages, 1))
   const pageEvents = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
 
-  useEffect(() => setPage(1), [district])
+  useEffect(() => setPage(1), [district?.id])
 
   // Cards on a newly opened page still need revealing.
   useReveal([current])

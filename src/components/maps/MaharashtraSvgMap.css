@@ -1,0 +1,84 @@
+.mh-svg {
+  position: relative;
+  isolation: isolate; /* keeps the popover below the sticky header */
+  max-width: 820px;
+  margin-inline: auto;
+}
+.mh-svg__frame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.mh-svg__frame > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+.mh-svg__frame > svg path {
+  fill: hsl(30 32% 90%);
+  stroke: var(--surface);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  outline: none;
+  transition: fill 0.2s;
+}
+.mh-svg__frame > svg path.is-active {
+  fill: hsl(22 68% 46% / 0.72);
+  cursor: pointer;
+}
+.mh-svg__frame > svg path.is-active:hover,
+.mh-svg__frame > svg path.is-open {
+  fill: var(--brand);
+}
+.mh-svg__frame > svg path.is-selected {
+  fill: var(--brand-deep);
+}
+.mh-svg__frame > svg path:focus-visible {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+.mh-svg__zoom {
+  position: absolute;
+  top: var(--s-3);
+  left: var(--s-3);
+  display: grid;
+  gap: var(--s-2);
+}
+.mh-svg__zoom .tb-round {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.mh-svg__zoom .tb-round:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.mh-svg__popover {
+  position: absolute;
+  left: var(--mh-x);
+  top: var(--mh-y);
+  z-index: 2;
+  width: min(260px, 100%);
+  translate: -50% calc(-100% - 10px);
+  outline: none;
+}
+.mh-svg__popover.is-below {
+  translate: -50% 10px;
+}
+.mh-svg__popover .tb-map__info {
+  position: relative;
+  top: auto;
+  right: auto;
+  width: auto;
+}
+@media (max-width: 600px) {
+  .mh-svg__popover,
+  .mh-svg__popover.is-below {
+    position: static;
+    width: auto;
+    translate: none;
+  }
+}

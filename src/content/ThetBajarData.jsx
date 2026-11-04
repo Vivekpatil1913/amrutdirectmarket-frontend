@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { fetchThetBajar } from '../services/thet'
 import { useLanguage } from '../i18n/LanguageContext'
 import { localize } from './SiteContent'
@@ -29,6 +30,19 @@ export function ThetBajarProvider({ children }) {
   // Re-fetched after a booking so the cards show the new stall counts.
   const value = useMemo(() => ({ ...state, reload: () => load() }), [state, load])
   return <ThetContext.Provider value={value}>{children}</ThetContext.Provider>
+}
+
+// The district filtering the events, from ?district=<code> so a filtered list
+// can be linked to.
+export function useDistrictFilter() {
+  const { districts } = useThetBajar()
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const code = params.get('district')
+  return {
+    district: districts.find(d => d.code === code) ?? null,
+    clear: () => navigate({ pathname: '/', hash: '#upcoming-events' }, { replace: true }),
+  }
 }
 
 // The data, localised for the active language.
