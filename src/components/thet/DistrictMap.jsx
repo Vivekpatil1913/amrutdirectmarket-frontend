@@ -34,10 +34,10 @@ export default function DistrictMap({ selected, onSelect }) {
   if (!districts.length) return null
 
   const pick = id => onSelect(districts.find(d => d.id === id) ?? null)
-  const seeUpcoming = () => document.getElementById('events')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const seeUpcoming = () => document.getElementById('upcoming-events')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   return (
-    <section id="map" className="section tb-map" aria-labelledby="map-title">
+    <section id="events-by-district" className="section tb-map" aria-labelledby="map-title">
       <div className="container">
         <header className="section__head section__head--split" data-reveal>
           <div>

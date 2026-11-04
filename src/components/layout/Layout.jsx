@@ -72,8 +72,21 @@ function Shell() {
       return undefined
     }
     if (!ready) return undefined
-    const timer = window.setTimeout(() => document.getElementById(id)?.scrollIntoView(), 60)
-    return () => window.clearTimeout(timer)
+    let timer
+    const jump = () => {
+      if (!document.getElementById(id)) return
+      mo.disconnect()
+      // Looked up again: the node can be replaced while the page settles.
+      timer = window.setTimeout(() => document.getElementById(id)?.scrollIntoView(), 60)
+    }
+    // Sections driven by live data mount after the site content is ready.
+    const mo = new MutationObserver(jump)
+    mo.observe(document.getElementById('main-content'), { childList: true, subtree: true })
+    jump()
+    return () => {
+      mo.disconnect()
+      window.clearTimeout(timer)
+    }
   }, [pathname, hash, ready])
 
   return (

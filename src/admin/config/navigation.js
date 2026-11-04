@@ -1,5 +1,5 @@
 import {
-  Activity, BadgeCheck, Building2, CalendarDays, ClipboardList, Contact2, FileText, Footprints, FormInput, Gauge,
+  Activity, BadgeCheck, Building2, CalendarDays, ClipboardList, Contact2, FileText, FormInput, Gauge,
   Handshake, Image, Images, Inbox, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Map as MapIcon, MapPinned, Menu,
   Quote, Settings, ShieldCheck, Sparkles, Stamp, Tags, UserCheck, Users, Zap,
 } from 'lucide-react'
@@ -50,8 +50,6 @@ export const NAV_GROUPS = [
     items: [
       { ...c('categories'), icon: Tags },
       { ...c('highlights'), icon: Sparkles },
-      { ...c('eligibility-groups'), icon: Users },
-      { ...c('participation-steps'), icon: Footprints },
       { ...c('success-stories'), icon: Quote },
     ],
   },

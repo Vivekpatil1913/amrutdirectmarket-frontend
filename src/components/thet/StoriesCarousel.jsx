@@ -54,7 +54,7 @@ export default function StoriesCarousel() {
   const slide = slides[Math.min(index, count - 1)]
 
   return (
-    <section id="home" className="tb-stories" aria-labelledby="stories-title" aria-roledescription="carousel">
+    <section id="success-stories" className="tb-stories" aria-labelledby="stories-title" aria-roledescription="carousel">
       <div className="container">
         <header className="tb-stories__head">
           <p className="eyebrow">

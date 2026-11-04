@@ -12,12 +12,12 @@ const AdminApp = lazy(() => import('./admin/AdminApp.jsx'))
 // home-page section so existing links and bookmarks keep working.
 const LEGACY = [
   ['about', 'home'],
-  ['categories', 'events'],
-  ['exhibitions/*', 'events'],
-  ['stall-booking/*', 'events'],
+  ['categories', 'upcoming-events'],
+  ['exhibitions/*', 'upcoming-events'],
+  ['stall-booking/*', 'upcoming-events'],
   ['beneficiaries', 'highlights'],
   ['gallery', 'home'],
-  ['contact', 'map'],
+  ['contact', 'events-by-district'],
 ]
 
 export default function App() {

@@ -69,21 +69,21 @@ export default function EventsSection({ district, onClearDistrict }) {
     if (!eventId || status !== 'ready') return
     const e = events.find(x => String(x.id) === eventId)
     if (e?.bookable) setBooking(e.id)
-    else navigate({ pathname: '/', hash: '#events' }, { replace: true })
+    else navigate({ pathname: '/', hash: '#upcoming-events' }, { replace: true })
     // Only when the link or the data changes, not on every language switch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId, status])
 
   const close = () => {
     setBooking(null)
-    if (eventId) navigate({ pathname: '/', hash: '#events' }, { replace: true })
+    if (eventId) navigate({ pathname: '/', hash: '#upcoming-events' }, { replace: true })
   }
   const open = events.find(e => e.id === booking)
 
   if (status === 'error') return null
 
   return (
-    <section id="events" className="section tb-events" aria-labelledby="events-title">
+    <section id="upcoming-events" className="section tb-events" aria-labelledby="events-title">
       <div className="container">
         <header className="section__head section__head--split" data-reveal>
           <div>

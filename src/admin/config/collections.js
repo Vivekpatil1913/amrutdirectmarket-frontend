@@ -50,20 +50,6 @@ export const COLLECTION_UI = {
       { key: 'icon', label: 'Icon', kind: 'icon' },
     ],
   },
-  'eligibility-groups': {
-    title: 'Who Can Apply',
-    desc: 'Eligible groups listed in the Participation section.',
-    columns: [{ key: 'name', label: 'Group', kind: 'bi', sortable: 'name_en' }],
-  },
-  'participation-steps': {
-    title: 'Participation Steps',
-    desc: 'The numbered steps of the participation process.',
-    columns: [
-      { key: 'title', label: 'Title', kind: 'bi', sortable: 'title_en' },
-      { key: 'desc', label: 'Description', kind: 'bi' },
-      { key: 'icon', label: 'Icon', kind: 'icon' },
-    ],
-  },
   'enquiry-subjects': {
     title: 'Enquiry Subjects',
     desc: 'Options in the registration form’s subject dropdown.',

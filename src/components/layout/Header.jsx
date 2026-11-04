@@ -67,7 +67,8 @@ export default function Header() {
   // Sliding pill behind the active link, measured so it fits either language.
   const listRef = useRef(null)
   const [pill, setPill] = useState(null)
-  const activeId = onHome ? active : null
+  // The stories section opens the page, so the very top belongs to Home.
+  const activeId = onHome ? (scrolled ? active : 'home') : null
   useLayoutEffect(() => {
     const list = listRef.current
     if (!list) return undefined
@@ -88,11 +89,19 @@ export default function Header() {
       entries => entries.forEach(e => e.isIntersecting && setActive(e.target.id)),
       { rootMargin: '-45% 0px -50% 0px' }
     )
-    navIds.split(',').forEach(id => {
-      const el = id && document.getElementById(id)
-      if (el) io.observe(el)
-    })
-    return () => io.disconnect()
+    const watch = () =>
+      navIds.split(',').forEach(id => {
+        const el = id && document.getElementById(id)
+        if (el) io.observe(el)
+      })
+    watch()
+    // Sections driven by live data mount after the header does.
+    const mo = new MutationObserver(watch)
+    mo.observe(document.getElementById('main-content'), { childList: true, subtree: true })
+    return () => {
+      io.disconnect()
+      mo.disconnect()
+    }
   }, [onHome, navIds])
 
   useEffect(() => {

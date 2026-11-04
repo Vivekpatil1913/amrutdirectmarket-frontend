@@ -215,10 +215,6 @@ main:focus {
   letter-spacing: 0.02em;
   font-size: 0.92rem;
 }
-.lang-mr .steps__n {
-  font-size: 0.9rem;
-  letter-spacing: 0;
-}
 
 /* ---------- Primitives ---------- */
 .eyebrow {
@@ -626,17 +622,13 @@ select.input {
   animation: rise-in 0.9s var(--ease) both 0.9s, float 4.5s ease-in-out infinite 1.8s;
 }
 .app .hl-card__icon,
-.app .quick__icon,
-.app .steps__node {
+.app .quick__icon {
   transition: background-color 0.3s, color 0.3s, border-color 0.3s, scale 0.45s var(--ease), rotate 0.45s var(--ease);
 }
 .hl-card:hover .hl-card__icon,
 .quick__item:hover .quick__icon {
   scale: 1.12;
   rotate: -8deg;
-}
-.steps__item:hover .steps__node {
-  scale: 1.12;
 }
 .about__frame img {
   transition: scale 1.2s var(--ease);

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import ParticipationSection from '../components/sections/ParticipationSection'
 import EventsCounter from '../components/thet/EventsCounter'
 import EventsSection from '../components/thet/EventsSection'
 import HighlightBanners from '../components/thet/HighlightBanners'
@@ -22,12 +21,13 @@ function Sections() {
 
   return (
     <>
+      {/* Target of the Home link; the stories section opens the page. */}
+      <div id="home" />
       <StoriesCarousel />
       <EventsCounter />
       <HighlightBanners />
       <EventsSection district={district} onClearDistrict={() => setDistrict(null)} />
       <SponsorMarquee />
-      <ParticipationSection />
       <DistrictMap selected={district} onSelect={setDistrict} />
     </>
   )
