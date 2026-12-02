@@ -2,20 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, Loader2, Trash2 } from 'lucide-react'
 import { api } from '../../api/client.js'
 import { useResource } from '../../hooks/useApi.js'
-import { usePortal } from '../../context/PortalContext.jsx'
 import { ConfirmModal } from '../../components/ui/Modal.jsx'
 import { useToast } from '../../components/ui/Toast.jsx'
 import { PageHeader } from '../../components/ui/ViewRow.jsx'
 import { mediaUrl } from '../../../services/config.js'
 import { eventTitle } from '../../lib/portal.js'
-
-const TYPES = 'image/jpeg,image/png,image/webp,image/gif'
+import { EVENT_PHOTO, fileAllowed } from '../../components/ui/PortalImageField.jsx'
 
 // Media CMS for district managers: photo galleries of their events, shown on
 // each event's public page.
 export default function EventMedia() {
   const toast = useToast()
-  const { meta } = usePortal()
   const events = useResource('/admin/events?limit=100&sort=start_date&order=desc')
   const [eventId, setEventId] = useState('')
   const [caption, setCaption] = useState('')
@@ -23,7 +20,7 @@ export default function EventMedia() {
   const [confirm, setConfirm] = useState(null)
   const input = useRef(null)
   const gallery = useResource(eventId ? `/admin/event-media?event_id=${eventId}` : null)
-  const maxMb = meta?.uploadMaxMb ?? 5
+  const maxMb = EVENT_PHOTO.maxMb
 
   useEffect(() => {
     if (!eventId && events.data?.length) setEventId(String(events.data[0].id))
@@ -34,6 +31,10 @@ export default function EventMedia() {
     e.target.value = ''
     let added = 0
     for (const [i, file] of files.entries()) {
+      if (!fileAllowed(file, EVENT_PHOTO.accept)) {
+        toast.show(`${file.name}: ${EVENT_PHOTO.hint}`, 'bad')
+        continue
+      }
       if (file.size > maxMb * 1024 * 1024) {
         toast.show(`${file.name} is larger than ${maxMb} MB`, 'bad')
         continue
@@ -44,7 +45,7 @@ export default function EventMedia() {
         fd.append('file', file)
         fd.append('event_id', eventId)
         fd.append('caption', caption)
-        await api.upload('/admin/event-media/upload', fd, pct => setUploading({ n: i + 1, of: files.length, pct }))
+        await api.upload(EVENT_PHOTO.uploadPath, fd, pct => setUploading({ n: i + 1, of: files.length, pct }))
         added += 1
       } catch (err) {
         toast.show(`${file.name}: ${err.message}`, 'bad')
@@ -71,7 +72,7 @@ export default function EventMedia() {
 
   return (
     <>
-      <PageHeader title="Event Media" desc="Photo galleries for your events. JPEG, PNG, WebP or GIF up to the size limit." />
+      <PageHeader title="Event Media" desc={`Photo galleries for your events. ${EVENT_PHOTO.hint}; HEIC / HEIF photos are converted to JPEG.`} />
       <div className="a-card a-panel">
         <div className="a-panel-body">
           <div className="a-form-grid a-form-grid-3 a-mt-1">
@@ -89,7 +90,7 @@ export default function EventMedia() {
               <button type="button" className="a-btn a-btn-primary" disabled={!eventId || uploading} onClick={() => input.current?.click()}>
                 {uploading ? <><Loader2 size={16} className="a-spin" /> Uploading {uploading.n}/{uploading.of} · {uploading.pct}%</> : <><ImagePlus size={16} /> Add photos</>}
               </button>
-              <input ref={input} type="file" accept={TYPES} multiple hidden onChange={upload} />
+              <input ref={input} type="file" accept={EVENT_PHOTO.accept} multiple hidden onChange={upload} />
             </div>
           </div>
         </div>

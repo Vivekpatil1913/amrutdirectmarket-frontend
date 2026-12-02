@@ -9,9 +9,10 @@ import './thet.css'
 // A shareable link to the upcoming events of one district.
 const listing = code => ({ pathname: '/', search: `?district=${code}`, hash: '#upcoming-events' })
 
-// Map of Maharashtra's districts, with those that have approved events
-// highlighted. Hovering or tapping one shows its event count and a link to its
-// events. The links below are another route to the same listings, and the
+// Map of Maharashtra's districts, with those that have upcoming or ongoing
+// approved events highlighted. Hovering or tapping one shows that count (the
+// same events the upcoming list shows for it), how many it has organised in
+// all, and a link to its events. The links below are another route to the same listings, and the
 // easy way to reach districts too small to tap, such as Mumbai City.
 export default function DistrictMap({ selected }) {
   const { t, num } = useLanguage()
@@ -43,7 +44,7 @@ export default function DistrictMap({ selected }) {
         <p className="tb-map__count">
           <strong data-testid="district-count">{num(d.event_count)}</strong> {ui.organised}
         </p>
-        <p className="tb-map__upcoming">{ui.upcoming(num(d.event_ids.length))}</p>
+        <p className="tb-map__upcoming">{ui.total(num(d.organised_count ?? d.event_count))}</p>
         <Link className="btn btn--primary btn--sm" to={listing(d.code)} onClick={close}>
           {ui.seeDistrict(d.name)} <Icon name="arrowRight" size={16} />
         </Link>

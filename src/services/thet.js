@@ -5,6 +5,9 @@ import { call } from './site.js'
 
 export const fetchThetBajar = signal => call('/public/thet-bajar', { signal })
 export const fetchEvent = (id, signal) => call(`/public/events/${id}`, { signal })
+// Concluded events, most recent first, a page at a time.
+export const fetchPastEvents = ({ page = 1, limit = 12 } = {}, signal) =>
+  call(`/public/events?phase=past&page=${page}&limit=${limit}`, { signal })
 export const fetchSlots = (id, signal) => call(`/public/events/${id}/slots`, { signal, cache: 'no-store' })
 export const fetchRegistrationForm = signal => call('/public/forms/vendor_registration', { signal })
 

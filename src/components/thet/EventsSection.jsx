@@ -10,8 +10,8 @@ import './thet.css'
 
 const PAGE_SIZE = 8
 
-// A small event card: name, district, city, venue and date, the stalls
-// still free, and the "Book a Stall" button.
+// A small event card: name, district, city, venue, dates and time, the
+// stalls still free, and the "Book a Stall" button.
 export function EventCard({ event, onBook }) {
   const { t, num, lang } = useLanguage()
   const ui = t.tbp.events
@@ -42,6 +42,12 @@ export function EventCard({ event, onBook }) {
           <dt><Icon name="calendar" size={15} /> <span className="sr-only">{ui.date}</span></dt>
           <dd>{fmtDateRange(event.start_date, event.end_date, lang)}</dd>
         </div>
+        {event.event_time && (
+          <div>
+            <dt><Icon name="clock" size={15} /> <span className="sr-only">{ui.time}</span></dt>
+            <dd>{event.event_time}</dd>
+          </div>
+        )}
       </dl>
       {event.bookable ? (
         <button type="button" className={`btn ${full ? 'btn--ghost' : 'btn--primary'} btn--sm tb-ecard__cta`} onClick={() => onBook(event)}>
@@ -55,10 +61,12 @@ export function EventCard({ event, onBook }) {
   )
 }
 
-// Upcoming events (approved by a super admin) as small cards, eight to a page.
-// Events already running are in the highlights instead. Booking opens the stall
-// booking popup; /book/:eventId links open it directly. When a district is
-// picked on the map, only its events are listed.
+// Upcoming events (approved by a super admin) as small cards, eight to a page,
+// soonest first. An event that has started stays here, marked "Live now" and
+// bookable, until its to date has ended (in IST); then it moves to the past
+// events. The list is the same set of events the district map counts. Booking
+// opens the stall booking popup; /book/:eventId links open it directly. When a
+// district is picked on the map, only its events are listed.
 export default function EventsSection({ district, onClearDistrict, booking, onBook }) {
   const { t, num } = useLanguage()
   const { events, status, reload } = useThetBajar()
@@ -66,7 +74,7 @@ export default function EventsSection({ district, onClearDistrict, booking, onBo
   const navigate = useNavigate()
   const [page, setPage] = useState(1)
   const ui = t.tbp.events
-  const upcoming = events.filter(e => e.phase === 'upcoming')
+  const upcoming = events.filter(e => e.phase === 'upcoming' || e.phase === 'live')
   const shown = district ? upcoming.filter(e => e.district_id === district.id) : upcoming
   const pages = Math.ceil(shown.length / PAGE_SIZE)
   const current = Math.min(page, Math.max(pages, 1))

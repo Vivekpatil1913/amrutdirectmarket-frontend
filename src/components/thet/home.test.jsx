@@ -7,6 +7,7 @@ import { ThetBajarProvider, useDistrictFilter } from '../../content/ThetBajarDat
 import { SiteContentProvider } from '../../content/SiteContent'
 import EventsCounter from './EventsCounter'
 import EventsSection from './EventsSection'
+import PastEventsSection from './PastEventsSection'
 import SponsorMarquee from './SponsorMarquee'
 import StoriesCarousel from './StoriesCarousel'
 import HeroSection from '../sections/HeroSection'
@@ -42,10 +43,15 @@ const DATA = {
     event(3, { district_id: 23, district_name_en: 'Nashik', city_en: 'Nashik', bookable: false }),
   ],
   districts: [
-    { id: 26, code: 'pune', name_mr: 'पुणे', name_en: 'Pune', lat: 18.52, lng: 73.85, event_ids: [1, 2], event_count: 5 },
-    { id: 23, code: 'nashik', name_mr: 'नाशिक', name_en: 'Nashik', lat: 19.99, lng: 73.78, event_ids: [3], event_count: 1 },
-    { id: 1, code: 'akola', name_mr: 'अकोला', name_en: 'Akola', lat: 20.7, lng: 77, event_ids: [], event_count: 0 },
+    { id: 26, code: 'pune', name_mr: 'पुणे', name_en: 'Pune', lat: 18.52, lng: 73.85, event_ids: [1, 4, 2], event_count: 3, organised_count: 5 },
+    { id: 23, code: 'nashik', name_mr: 'नाशिक', name_en: 'Nashik', lat: 19.99, lng: 73.78, event_ids: [3], event_count: 1, organised_count: 1 },
+    { id: 1, code: 'akola', name_mr: 'अकोला', name_en: 'Akola', lat: 20.7, lng: 77, event_ids: [], event_count: 0, organised_count: 2 },
   ],
+  past_events: [
+    event(20, { title_en: 'Diwali Bajar', phase: 'completed', bookable: false, start_date: '2026-10-20', end_date: '2026-10-22', sponsor_name: 'Pune Agro Co-op', cover_url: '/uploads/media/diwali.jpg' }),
+    event(21, { title_en: 'Monsoon Bajar', phase: 'completed', bookable: false, start_date: '2026-07-01', end_date: '2026-07-03', district_name_en: 'Akola', city_en: 'Akola', participants: 0 }),
+  ],
+  past_total: 2,
   sponsors: [{ id: 9, name: 'Pune Agro Co-op', tier: 'gold', website: 'https://example.org', logo_url: null }],
 }
 
@@ -83,6 +89,7 @@ function Sections({ booking, setBooking }) {
       <EventsCounter />
       <HighlightBanners onBook={setBooking} />
       <EventsSection district={district} onClearDistrict={clear} booking={booking} onBook={setBooking} />
+      <PastEventsSection />
       <SponsorMarquee />
       <DistrictMap selected={district} />
     </>
@@ -209,28 +216,85 @@ describe('home page: Bajar Peth sections', () => {
     expect(screen.queryByRole('navigation', { name: 'Event pages' })).not.toBeInTheDocument()
   })
 
-  it('lists upcoming events as small cards with name, district, city, venue, date and stalls left', async () => {
+  it('lists upcoming events as small cards with name, district, city, venue, dates, time and stalls left', async () => {
     setup()
     const heading = await screen.findByRole('heading', { name: 'Upcoming Bajar Peth events' })
     const section = heading.closest('section')
     const cards = within(section).getAllByRole('article')
-    expect(cards).toHaveLength(3)
+    expect(cards).toHaveLength(4)
     const first = within(cards[0])
     expect(first.getByRole('heading', { name: 'Exhibition 1' })).toBeInTheDocument()
     expect(first.getByText('Pune City, Pune')).toBeInTheDocument()
     expect(first.getByText('Shivajinagar')).toBeInTheDocument()
     expect(first.getByText(/10.*12 Nov 2026/)).toBeInTheDocument()
+    expect(first.getByText('10 AM – 8 PM')).toBeInTheDocument()
     expect(first.getByText('3 stalls left')).toBeInTheDocument()
-    expect(within(section).queryByRole('heading', { name: 'Running today' })).not.toBeInTheDocument()
-    expect(within(cards[1]).getByText('Waitlist / Full')).toBeInTheDocument()
-    expect(within(cards[1]).getByRole('button', { name: 'Join the waitlist' })).toBeInTheDocument()
-    expect(within(cards[2]).getByText('Registration closed')).toBeInTheDocument()
+    expect(first.getByRole('button', { name: 'Book a Stall' })).toBeInTheDocument()
+    expect(within(cards[2]).getByText('Waitlist / Full')).toBeInTheDocument()
+    expect(within(cards[2]).getByRole('button', { name: 'Join the waitlist' })).toBeInTheDocument()
+    expect(within(cards[3]).getByText('Registration closed')).toBeInTheDocument()
+  })
+
+  it('keeps an event that has started in the upcoming list, live and bookable, until its to date ends', async () => {
+    setup()
+    const heading = await screen.findByRole('heading', { name: 'Upcoming Bajar Peth events' })
+    const section = heading.closest('section')
+    const card = (await within(section).findByRole('heading', { name: 'Running today' })).closest('article')
+    expect(within(card).getByText('Live now')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Book a Stall' })).toBeInTheDocument()
+  })
+
+  it('lists past events below the upcoming ones, completed and without booking', async () => {
+    setup()
+    const heading = await screen.findByRole('heading', { name: 'Past Bajar Peth events' })
+    const section = heading.closest('section')
+    expect(section).toHaveAttribute('id', 'past-events')
+    const upcoming = screen.getByRole('heading', { name: 'Upcoming Bajar Peth events' }).closest('section')
+    expect(upcoming.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const cards = await within(section).findAllByRole('article')
+    expect(cards.map(c => within(c).getByRole('heading').textContent)).toEqual(['Diwali Bajar', 'Monsoon Bajar'])
+    const first = within(cards[0])
+    expect(first.getByText('Completed')).toBeInTheDocument()
+    expect(first.getByText('Event concluded')).toBeInTheDocument()
+    expect(first.getByText('Pune City, Pune')).toBeInTheDocument()
+    expect(first.getByText('Shivajinagar')).toBeInTheDocument()
+    expect(first.getByText(/20.*22 Oct 2026/)).toBeInTheDocument()
+    expect(first.getByText('7 stalls')).toBeInTheDocument()
+    expect(first.getByText('3 participants')).toBeInTheDocument()
+    expect(cards[0].querySelector('img').getAttribute('src')).toBe('/uploads/media/diwali.jpg')
+    expect(cards[1].querySelector('img').getAttribute('src')).toBeTruthy()
+    expect(within(section).queryByRole('button', { name: /Book a Stall|waitlist/ })).not.toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: /View all past events/ })).not.toBeInTheDocument()
+  })
+
+  it('opens every past event from "View all past events" when there are more', async () => {
+    const archive = Array.from({ length: 12 }, (_, i) => event(200 + i, { title_en: `Old fair ${i + 1}`, phase: 'completed', bookable: false }))
+    sessionStorage.clear()
+    mockApi({
+      'GET /public/thet-bajar': { ...DATA, past_total: 13 },
+      'GET /public/site': SITE,
+      'POST /public/visits': { total_visitors: 1000124, counted: true },
+      'GET /public/events?phase=past&page=1&limit=12': archive,
+      'GET /public/events?phase=past&page=2&limit=12': [event(300, { title_en: 'Oldest fair', phase: 'completed', bookable: false })],
+    })
+    renderSite(<Page />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'View all past events (13)' }))
+    const dialog = await screen.findByRole('dialog', { name: 'All past events' })
+    expect(await within(dialog).findAllByRole('article')).toHaveLength(12)
+    expect(dialog.querySelector('[data-reveal]'), 'archive cards are shown at once, not left waiting for a scroll-in').toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Load more' }))
+    expect(await within(dialog).findByRole('heading', { name: 'Oldest fair' })).toBeInTheDocument()
+    expect(within(dialog).getAllByRole('article')).toHaveLength(13)
+    expect(within(dialog).queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('opens the booking popup from "Book a Stall", and Cancel or Escape closes it', async () => {
     const { user } = setup()
     const heading = await screen.findByRole('heading', { name: 'Upcoming Bajar Peth events' })
-    const book = within(heading.closest('section')).getByRole('button', { name: 'Book a Stall' })
+    const [book] = within(heading.closest('section')).getAllByRole('button', { name: 'Book a Stall' })
     await user.click(book)
     const dialog = await screen.findByRole('dialog', { name: 'Exhibition 1' })
     expect(within(dialog).getByText('10 AM – 8 PM')).toBeInTheDocument()
@@ -254,11 +318,11 @@ describe('home page: Bajar Peth sections', () => {
 
   it('draws all 36 districts, labelling each one and highlighting those with events', async () => {
     setup()
-    const pune = await screen.findByRole('button', { name: 'Pune: 5 events organised' })
+    const pune = await screen.findByRole('button', { name: 'Pune: 3 upcoming events' })
     expect(document.querySelectorAll('.mh-svg path')).toHaveLength(36)
     expect(pune).toHaveClass('is-active')
-    expect(pune.querySelector('title')).toHaveTextContent('Pune: 5 events organised')
-    const akola = screen.getByRole('img', { name: 'Akola: No events yet' })
+    expect(pune.querySelector('title')).toHaveTextContent('Pune: 3 upcoming events')
+    const akola = screen.getByRole('img', { name: 'Akola: No upcoming events' })
     expect(akola).not.toHaveClass('is-active')
     expect(akola).not.toHaveAttribute('tabindex')
   })
@@ -268,7 +332,8 @@ describe('home page: Bajar Peth sections', () => {
     const pune = await screen.findByRole('button', { name: /^Pune:/ })
     fireEvent.mouseEnter(pune)
     const info = await screen.findByRole('complementary', { name: /Pune/ })
-    expect(within(info).getByTestId('district-count')).toHaveTextContent('5')
+    expect(within(info).getByTestId('district-count')).toHaveTextContent('3')
+    expect(within(info).getByText('5 organised in all')).toBeInTheDocument()
     fireEvent.mouseEnter(screen.getByRole('img', { name: /^Akola:/ }))
     expect(screen.queryByRole('complementary', { name: /Akola/ })).not.toBeInTheDocument()
   })

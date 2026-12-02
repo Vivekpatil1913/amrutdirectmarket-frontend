@@ -8,7 +8,7 @@ import { usePortal } from '../../context/PortalContext.jsx'
 import { DataTable } from '../../components/ui/DataTable.jsx'
 import { ConfirmModal, Modal } from '../../components/ui/Modal.jsx'
 import { Badge, Switch } from '../../components/ui/Badge.jsx'
-import { PortalImageField } from '../../components/ui/PortalImageField.jsx'
+import { EVENT_PHOTO, PortalImageField } from '../../components/ui/PortalImageField.jsx'
 import { useToast } from '../../components/ui/Toast.jsx'
 import { PageHeader, Tabs } from '../../components/ui/ViewRow.jsx'
 import {
@@ -349,7 +349,7 @@ export default function Events() {
 
           <div className="a-form-grid a-form-grid-2">
             <PortalImageField id="ev-sponsor_logo" label="Sponsor logo" value={form.sponsor_logo} onChange={v => set('sponsor_logo', v)} error={errors.sponsor_logo_media_id} hint="Shown in the sponsors marquee once the event is approved." />
-            <PortalImageField id="ev-cover" label="Upload event photo" value={form.cover} onChange={v => set('cover', v)} error={errors.cover_media_id} maxMb={3} types="image/jpeg,image/png,image/webp" typesLabel="JPG, PNG or WebP" hint="JPG, PNG or WebP, up to 3 MB. Shown on the event highlights, booking popup and success stories." />
+            <PortalImageField id="ev-cover" label="Upload event photo" value={form.cover} onChange={v => set('cover', v)} error={errors.cover_media_id} maxMb={EVENT_PHOTO.maxMb} types={EVENT_PHOTO.accept} typesLabel={EVENT_PHOTO.label} uploadPath={EVENT_PHOTO.uploadPath} hint={`${EVENT_PHOTO.hint}. HEIC / HEIF photos are converted to JPEG. Shown on the event cards, highlights, booking popup and success stories; without one the AMRUT Bajar Peth banner is used.`} />
           </div>
 
           <fieldset className="pt-fieldset">

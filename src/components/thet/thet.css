@@ -172,6 +172,100 @@
   border-radius: var(--radius-lg);
 }
 
+/* ---------- Past events: concluded event cards ---------- */
+.tb-past {
+  background: var(--bg-alt);
+}
+.tb-pcards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--s-4);
+}
+.tb-pcards--archive {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+}
+.tb-pcard {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+.tb-pcard__media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--line);
+}
+.tb-pcard__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  filter: saturate(0.85);
+}
+.tb-pcard__badge {
+  position: absolute;
+  top: var(--s-3);
+  left: var(--s-3);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--ok);
+  color: #fff;
+  box-shadow: var(--shadow-sm);
+}
+.tb-pcard__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-5) var(--s-5);
+}
+.tb-pcard__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.tb-pcard__stats li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tb-pcard__stats svg {
+  color: var(--brand);
+}
+.tb-pcard__concluded {
+  margin-top: auto;
+  padding-top: var(--s-2);
+  border-top: 1px dashed var(--line);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ok);
+}
+.tb-past__all {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--s-6);
+}
+.tb-past__more {
+  justify-self: center;
+}
+
 /* ---------- Event highlights: horizontal slider of banners ---------- */
 .tb-hlslider {
   position: relative;

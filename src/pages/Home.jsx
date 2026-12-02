@@ -2,6 +2,7 @@ import { useState } from 'react'
 import HeroSection from '../components/sections/HeroSection'
 import EventsCounter from '../components/thet/EventsCounter'
 import EventsSection from '../components/thet/EventsSection'
+import PastEventsSection from '../components/thet/PastEventsSection'
 import HighlightBanners from '../components/thet/HighlightBanners'
 import StoriesCarousel from '../components/thet/StoriesCarousel'
 import DistrictMap from '../components/thet/DistrictMap'
@@ -31,6 +32,7 @@ function Sections() {
       <EventsCounter />
       <HighlightBanners onBook={setBooking} />
       <EventsSection district={district} onClearDistrict={clear} booking={booking} onBook={setBooking} />
+      <PastEventsSection />
       <SponsorMarquee />
       <DistrictMap selected={district} />
     </>
