@@ -180,3 +180,76 @@
   gap: 0.4rem 1rem;
   font-size: 0.875rem;
 }
+
+/* Bulk Excel import (events, applicants) */
+.pt-import-template {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--a-line);
+  border-radius: var(--a-radius-field);
+  background: var(--a-canvas-subtle);
+  color: var(--a-accent);
+}
+.pt-import-template > div {
+  flex: 1 1 16rem;
+  display: grid;
+  gap: 0.15rem;
+  color: var(--a-content);
+}
+.pt-dropzone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 1.5rem 1rem;
+  border: 2px dashed var(--a-line-strong);
+  border-radius: var(--a-radius-field);
+  color: var(--a-content-soft);
+  font-size: 0.875rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.pt-dropzone:hover,
+.pt-dropzone:focus-within { border-color: var(--a-accent); background: var(--a-accent-soft); }
+.pt-dropzone.has-file { border-style: solid; border-color: var(--a-accent); }
+.has-error .pt-dropzone { border-color: var(--a-bad); }
+.pt-dropzone-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.pt-import-stats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 0; }
+.pt-import-stats .a-stat-tile { display: flex; flex-direction: column; justify-content: space-between; padding: 0.8rem 1rem; }
+.pt-import-stats .a-stat-label { display: block; line-height: 1.4; }
+.pt-import-stats .a-stat-value { display: block; margin-top: 0.35rem; }
+.pt-import-stats .pt-ok { color: var(--a-ok); }
+.pt-import-stats .pt-warn { color: var(--a-warn); }
+.pt-import-stats .pt-bad { color: var(--a-bad); }
+.pt-import-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.pt-import-table {
+  max-height: 22rem;
+  overflow: auto;
+  border: 1px solid var(--a-line);
+  border-radius: var(--a-radius-field);
+}
+.pt-import-table td { vertical-align: top; }
+.pt-import-errors {
+  margin: 0;
+  padding-left: 1rem;
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.8125rem;
+  color: var(--a-bad);
+}
+.pt-import-errors strong { color: var(--a-content); }

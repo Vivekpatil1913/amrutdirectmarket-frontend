@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Pencil, Plus, RefreshCw, RotateCcw, Search, Trash2 } from 'lucide-react'
+import { FileSpreadsheet, Pencil, Plus, RefreshCw, RotateCcw, Search, Trash2 } from 'lucide-react'
 import { api, fieldErrors } from '../../api/client.js'
 import { useDebounce, useList, useMutation } from '../../hooks/useApi.js'
 import { useAdminAuth } from '../../context/AdminAuthContext.jsx'
@@ -10,6 +10,7 @@ import { ConfirmModal, Modal } from '../../components/ui/Modal.jsx'
 import { Badge, Switch } from '../../components/ui/Badge.jsx'
 import { EVENT_PHOTO, PortalImageField } from '../../components/ui/PortalImageField.jsx'
 import { useToast } from '../../components/ui/Toast.jsx'
+import { BulkImportModal } from '../../components/ui/BulkImportModal.jsx'
 import { PageHeader, Tabs } from '../../components/ui/ViewRow.jsx'
 import {
   APPROVAL, dateRange, districtName, EVENT_STATUS, eventTitle, PHASE, QUOTA_LABEL, QUOTA_TYPES, stallTotals,
@@ -76,6 +77,7 @@ export default function Events() {
   const [form, setForm] = useState(EMPTY)
   const [errors, setErrors] = useState({})
   const [confirm, setConfirm] = useState(null)
+  const [importing, setImporting] = useState(false)
   const { mutate, loading: saving } = useMutation()
   const debounced = useDebounce(search)
   const trash = tab === 'trash'
@@ -290,6 +292,7 @@ export default function Events() {
             )}
             <div className="a-toolbar-right">
               <button type="button" className="a-btn a-btn-ghost" onClick={refetch}><RefreshCw size={16} /> Refresh</button>
+              {!trash && <button type="button" className="a-btn a-btn-secondary" onClick={() => setImporting(true)}><FileSpreadsheet size={16} /> Bulk Import Events</button>}
               {!trash && <button type="button" className="a-btn a-btn-primary" onClick={openNew}><Plus size={16} /> Create event</button>}
             </div>
           </>
@@ -388,6 +391,26 @@ export default function Events() {
           </div>
         </form>
       </Modal>
+
+      <BulkImportModal
+        open={importing}
+        onClose={() => setImporting(false)}
+        onImported={s => { toast.show(`${s.imported} event(s) imported`, 'ok'); refetch() }}
+        title="Bulk Import Events"
+        noun="events"
+        importPath="/admin/events/import"
+        templatePath="/admin/events/import/template"
+        templateName="bajar-peth-events-template.xlsx"
+        intro={(
+          <p className="a-field-note" style={{ marginTop: 0 }}>
+            Create many events at once from an Excel sheet with the same fields as <strong>Create event</strong>.
+            {isManager
+              ? ` Events are created in ${districtName(myDistrict)} and sent for approval.`
+              : ' Your events are approved at once.'}
+            {' '}The same event name and venue may repeat on <em>different</em> dates; a row matching an existing event on the same or overlapping dates is skipped as a duplicate.
+          </p>
+        )}
+      />
 
       <ConfirmModal
         open={!!confirm}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { BadgeCheck, Download, Eye, FileText, KeyRound, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { BadgeCheck, Download, Eye, FileSpreadsheet, FileText, KeyRound, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { api, fieldErrors } from '../../api/client.js'
 import { useDebounce, useList, useMutation, useResource } from '../../hooks/useApi.js'
 import { useAdminAuth } from '../../context/AdminAuthContext.jsx'
@@ -9,9 +9,10 @@ import { DataTable } from '../../components/ui/DataTable.jsx'
 import { ConfirmModal, Modal } from '../../components/ui/Modal.jsx'
 import { Badge, Switch } from '../../components/ui/Badge.jsx'
 import { useToast } from '../../components/ui/Toast.jsx'
+import { BulkImportModal } from '../../components/ui/BulkImportModal.jsx'
 import { PageHeader, ViewRow } from '../../components/ui/ViewRow.jsx'
 import { fmtStamp } from '../../lib/format.js'
-import { CASTE_LABEL, EWS_ELIGIBLE, eventTitle, QUOTA_LABEL, QUOTA_TYPES, REG_STATUS } from '../../lib/portal.js'
+import { CASTE_LABEL, dateRange, EWS_ELIGIBLE, eventTitle, QUOTA_LABEL, QUOTA_TYPES, REG_STATUS } from '../../lib/portal.js'
 import { digitsOnly, isValidAadhaar, isValidPhone, normalizePhone, normalizeUdyam, UDYAM_RE } from '../../../lib/vendorRules.js'
 
 export const RegBadge = ({ status }) => <Badge tone={REG_STATUS[status]?.tone}>{REG_STATUS[status]?.label ?? status}</Badge>
@@ -200,6 +201,8 @@ export default function Applicants() {
   const [adding, setAdding] = useState(false)
   const [form, setForm] = useState(EMPTY_NEW)
   const [errors, setErrors] = useState({})
+  const [importing, setImporting] = useState(false)
+  const [importEvent, setImportEvent] = useState('')
   const { mutate, loading: busy } = useMutation()
   const debounced = useDebounce(search)
 
@@ -347,6 +350,7 @@ export default function Applicants() {
             )}
             <div className="a-toolbar-right">
               <button type="button" className="a-btn a-btn-ghost" onClick={refetch}><RefreshCw size={16} /> Refresh</button>
+              <button type="button" className="a-btn a-btn-secondary" onClick={() => { setImportEvent(event || ''); setImporting(true) }}><FileSpreadsheet size={16} /> Bulk Import Applicants</button>
               <button type="button" className="a-btn a-btn-primary" onClick={() => { setForm(EMPTY_NEW); setErrors({}); setAdding(true) }}><Plus size={16} /> Add applicant</button>
             </div>
           </>
@@ -429,6 +433,36 @@ export default function Applicants() {
           {field('dm_notes', 'Notes', <textarea id="na-dm_notes" className="a-input a-textarea" rows={2} maxLength={2000} value={form.dm_notes} onChange={e => setF('dm_notes', e.target.value)} />, false)}
         </form>
       </Modal>
+
+      <BulkImportModal
+        open={importing}
+        onClose={() => setImporting(false)}
+        onImported={s => { toast.show(`${s.imported} applicant(s) imported`, 'ok'); refetch() }}
+        title="Bulk Import Applicants"
+        noun="applicants"
+        importPath="/admin/registrations/import"
+        templatePath={`/admin/registrations/import/template${importEvent ? `?event_id=${importEvent}` : ''}`}
+        templateName="bajar-peth-applicants-template.xlsx"
+        extra={{ event_id: importEvent }}
+        intro={(
+          <p className="a-field-note" style={{ marginTop: 0 }}>
+            Add many verified applicants at once, with the same fields as <strong>Add applicant</strong>. Each takes a free stall of its type or joins the waitlist.
+            A person (same Aadhaar or mobile number) can apply once per event and cannot be in two events on the same or overlapping dates; such rows are skipped.
+          </p>
+        )}
+        fields={(
+          <div className="a-field">
+            <label className="a-label" htmlFor="bulk-import-event">Event</label>
+            <select id="bulk-import-event" className="a-input" value={importEvent} onChange={e => setImportEvent(e.target.value)}>
+              <option value="">Use the Event ID / Event Name column of each row</option>
+              {(events.data || []).filter(ev => ev.status !== 'cancelled').map(ev => (
+                <option key={ev.id} value={ev.id}>{eventTitle(ev)} · {dateRange(ev.start_date, ev.end_date)}{isManager ? '' : ` · ${ev.district_name_en}`}</option>
+              ))}
+            </select>
+            <span className="a-field-note">Rows that name no event of their own are added to this event. Rows with an Event ID or Event Name column use that event.</span>
+          </div>
+        )}
+      />
 
       <ConfirmModal
         open={!!confirm}
