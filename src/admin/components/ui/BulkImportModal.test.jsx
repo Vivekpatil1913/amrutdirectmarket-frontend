@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { BulkImportModal, checkImportFile, reportCsv } from './BulkImportModal'
+import { BulkImportModal, checkImportFile, importErrorMessage, reportCsv } from './BulkImportModal'
+import { runSheetImport } from '../../lib/sheetImport.js'
 import { api } from '../../api/client.js'
 
-vi.mock('../../api/client.js', () => ({ api: { upload: vi.fn(), download: vi.fn() } }))
+vi.mock('../../api/client.js', () => ({ api: { download: vi.fn() } }))
+vi.mock('../../lib/sheetImport.js', () => ({ runSheetImport: vi.fn() }))
 
 const MB = 1024 * 1024
 const file = (name, bytes = 1000) => {
@@ -46,9 +48,9 @@ describe('bulk import', () => {
     expect(csv).toContain('4,Failed,Ravi,Aadhaar Number: Enter a valid 12-digit Aadhaar number; Mobile Number: Enter a valid 10-digit mobile number')
   })
 
-  it('downloads the template, uploads the file with the chosen event and shows the summary', async () => {
-    api.upload.mockResolvedValueOnce({ data: SUMMARY })
-    const { container, onImported } = open({ extra: { event_id: '7' } })
+  it('downloads the template, sends the file with the chosen event and shows the summary', async () => {
+    runSheetImport.mockReset().mockResolvedValueOnce({ summary: SUMMARY, upload: null })
+    const { container, onImported } = open({ extra: { event_id: '7' }, sheetName: 'Applicants' })
     fireEvent.click(screen.getByRole('button', { name: /Download sample template/ }))
     expect(api.download).toHaveBeenCalledWith('/admin/registrations/import/template', 't.xlsx')
 
@@ -56,9 +58,9 @@ describe('bulk import', () => {
     fireEvent.click(screen.getByRole('button', { name: /Import applicants/ }))
     await waitFor(() => expect(screen.getByText('Rows processed')).toBeInTheDocument())
 
-    const sent = api.upload.mock.calls[0][1]
-    expect(sent.get('dry_run')).toBe('false')
-    expect(sent.get('event_id')).toBe('7')
+    const sent = runSheetImport.mock.calls[0][0]
+    expect(sent).toMatchObject({ importPath: '/admin/registrations/import', sheetName: 'Applicants', dryRun: false, extra: { event_id: '7' }, upload: null })
+    expect(sent.file.name).toBe('people.xlsx')
     expect(onImported).toHaveBeenCalled()
     // Problem rows first, with field-level messages.
     expect(screen.getByText(/on overlapping dates/)).toBeInTheDocument()
@@ -68,7 +70,9 @@ describe('bulk import', () => {
   })
 
   it('validates only, then imports the valid rows', async () => {
-    api.upload.mockResolvedValueOnce({ data: { ...SUMMARY, dry_run: true } }).mockResolvedValueOnce({ data: SUMMARY })
+    runSheetImport.mockReset()
+      .mockResolvedValueOnce({ summary: { ...SUMMARY, dry_run: true }, upload: { uploadId: 'u1' } })
+      .mockResolvedValueOnce({ summary: SUMMARY, upload: null })
     const { container, onImported } = open()
     fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [file('people.csv')] } })
     fireEvent.click(screen.getByRole('checkbox'))
@@ -77,14 +81,28 @@ describe('bulk import', () => {
     expect(onImported).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Import 1 applicants' }))
     await waitFor(() => expect(onImported).toHaveBeenCalled())
-    expect(api.upload.mock.calls.at(-1)[1].get('dry_run')).toBe('false')
+    // The import reuses the rows the validation sent.
+    expect(runSheetImport.mock.calls[0][0]).toMatchObject({ dryRun: true, upload: null })
+    expect(runSheetImport.mock.calls[1][0]).toMatchObject({ dryRun: false, upload: { uploadId: 'u1' } })
   })
 
   it('refuses another file type before uploading', () => {
-    api.upload.mockClear()
+    runSheetImport.mockClear()
     const { container } = open()
     fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [file('notes.pdf')] } })
     expect(screen.getByText(/Choose an Excel/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Import applicants/ })).toBeDisabled()
+  })
+
+  it('explains a firewall block and shows the server\'s own messages', async () => {
+    expect(importErrorMessage({ status: 403 })).toMatch(/blocked by the website firewall/)
+    expect(importErrorMessage({ status: 403, code: 'FORBIDDEN', message: 'You do not have permission' })).toBe('You do not have permission')
+    expect(importErrorMessage({ status: 422, details: [{ message: 'The column headings were not found' }] })).toBe('The column headings were not found')
+
+    runSheetImport.mockReset().mockRejectedValueOnce(Object.assign(new Error('Request failed (HTTP 403)'), { status: 403, details: [] }))
+    const { container } = open()
+    fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [file('people.xlsx')] } })
+    fireEvent.click(screen.getByRole('button', { name: /Import applicants/ }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/website firewall/))
   })
 })

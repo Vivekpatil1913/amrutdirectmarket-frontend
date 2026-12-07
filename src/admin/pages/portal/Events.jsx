@@ -408,6 +408,7 @@ export default function Events() {
         importPath="/admin/events/import"
         templatePath="/admin/events/import/template"
         templateName="bajar-peth-events-template.xlsx"
+        sheetName="Events"
         intro={(
           <p className="a-field-note" style={{ marginTop: 0 }}>
             Create many events at once from an Excel sheet with the same fields as <strong>Create event</strong>.

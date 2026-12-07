@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { CheckCircle2, Download, FileSpreadsheet, RotateCcw, Upload } from 'lucide-react'
 import { api } from '../../api/client.js'
+import { runSheetImport } from '../../lib/sheetImport.js'
 import { Modal } from './Modal.jsx'
 import { Badge } from './Badge.jsx'
 
@@ -49,12 +50,23 @@ function saveText(text, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+// The message for a failed import. A 403 without the API's own error code
+// is the site's firewall (an HTML page), not a permission the API refused.
+export function importErrorMessage(err) {
+  if (err?.status === 403 && !err.code) {
+    return 'The request was blocked by the website firewall (HTTP 403) before it reached the server. Try again; if it keeps happening, report it to the site administrator.'
+  }
+  return err?.details?.[0]?.message || err?.message || 'The import failed'
+}
+
 // Bulk import from an Excel / CSV sheet: download the sample template, pick
 // a file, validate or import it, then review a row-by-row summary.
+// The file is read in the browser and sent as JSON (see lib/sheetImport.js);
+// `sheetName` is the sheet read when the workbook has several.
 // `fields` renders extra inputs (e.g. the target event); `extra` holds their
-// values, sent with the file; `canSubmit` gates the buttons.
+// values, sent with the rows; `extraError` gates the buttons.
 export function BulkImportModal({
-  open, onClose, onImported, title, noun, importPath, templatePath, templateName, intro, fields, extra = {}, extraError = '',
+  open, onClose, onImported, title, noun, importPath, templatePath, templateName, sheetName, intro, fields, extra = {}, extraError = '',
 }) {
   const [file, setFile] = useState(null)
   const [fileError, setFileError] = useState('')
@@ -65,10 +77,13 @@ export function BulkImportModal({
   const [summary, setSummary] = useState(null)
   const [filter, setFilter] = useState('')
   const [downloading, setDownloading] = useState(false)
+  // The rows already sent for this file by a "Validate only" run.
+  const [staged, setStaged] = useState(null)
   const input = useRef(null)
 
   function reset() {
     setFile(null)
+    setStaged(null)
     setFileError('')
     setError('')
     setSummary(null)
@@ -87,6 +102,7 @@ export function BulkImportModal({
   function choose(f) {
     setSummary(null)
     setError('')
+    setStaged(null)
     setFile(f || null)
     setFileError(f ? checkImportFile(f) : '')
   }
@@ -114,16 +130,17 @@ export function BulkImportModal({
     setError('')
     setProgress(0)
     try {
-      const data = new FormData()
-      data.append('file', file)
-      data.append('dry_run', dryRun ? 'true' : 'false')
-      for (const [k, v] of Object.entries(extra)) if (v !== '' && v != null) data.append(k, String(v))
-      const res = await api.upload(importPath, data, setProgress)
-      setSummary(res.data)
-      setFilter(res.data.failed || res.data.skipped ? 'problems' : '')
-      if (!dryRun && res.data.imported) onImported?.(res.data)
+      // The event chosen for a dry run is the one the import uses.
+      const { summary: result, upload } = await runSheetImport({
+        importPath, file, sheetName, dryRun, extra, onProgress: setProgress,
+        upload: staged && staged.extraKey === JSON.stringify(extra) ? staged : null,
+      })
+      setStaged(upload ? { ...upload, extraKey: JSON.stringify(extra) } : null)
+      setSummary(result)
+      setFilter(result.failed || result.skipped ? 'problems' : '')
+      if (!dryRun && result.imported) onImported?.(result)
     } catch (err) {
-      setError(err.details?.[0]?.message || err.message)
+      setError(importErrorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -159,7 +176,7 @@ export function BulkImportModal({
     <>
       <button type="button" className="a-btn a-btn-ghost" onClick={close} disabled={busy}>Cancel</button>
       <button type="button" className="a-btn a-btn-primary" onClick={() => run(validateOnly)} disabled={busy || !file || !!fileError || !!extraError}>
-        <Upload size={16} /> {busy ? (progress < 100 ? `Uploading… ${progress}%` : 'Processing…') : validateOnly ? 'Validate file' : `Import ${noun}`}
+        <Upload size={16} /> {busy ? (progress > 0 && progress < 100 ? `Sending rows… ${progress}%` : progress ? 'Processing…' : 'Reading file…') : validateOnly ? 'Validate file' : `Import ${noun}`}
       </button>
     </>
   )

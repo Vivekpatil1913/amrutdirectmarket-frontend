@@ -458,6 +458,7 @@ export default function Applicants() {
         importPath="/admin/registrations/import"
         templatePath={`/admin/registrations/import/template${importEvent ? `?event_id=${importEvent}` : ''}`}
         templateName="bajar-peth-applicants-template.xlsx"
+        sheetName="Applicants"
         extra={{ event_id: importEvent }}
         intro={(
           <p className="a-field-note" style={{ marginTop: 0 }}>
