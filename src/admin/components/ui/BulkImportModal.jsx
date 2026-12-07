@@ -218,7 +218,7 @@ export function BulkImportModal({
           {dryRun ? (
             <p className="a-notice a-notice-info">Validation only — nothing was saved. {summary.imported ? `Import the ${summary.imported} valid row(s) with the button below, or fix the file and check it again.` : 'Fix the rows below and check the file again.'}</p>
           ) : summary.imported > 0 ? (
-            <p className="a-notice a-notice-ok"><CheckCircle2 size={16} /> {summary.imported} {noun} imported.{summary.skipped + summary.failed ? ' Rows that were skipped or failed are listed below; fix them in a new file to import them.' : ''}</p>
+            <p className="a-notice a-notice-ok"><CheckCircle2 size={16} /> {summary.imported} {noun} imported{summary.batch ? <> as batch <strong className="pt-mono">{summary.batch}</strong></> : ''} — marked “Bulk imported” in the list.{summary.skipped + summary.failed ? ' Rows that were skipped or failed are listed below; fix them in a new file to import them.' : ''}</p>
           ) : (
             <p className="a-notice a-notice-warn">Nothing was imported. Fix the rows below and try again.</p>
           )}

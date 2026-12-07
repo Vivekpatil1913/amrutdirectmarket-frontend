@@ -253,3 +253,27 @@
   color: var(--a-bad);
 }
 .pt-import-errors strong { color: var(--a-content); }
+
+/* Records added by the bulk Excel import */
+.pt-badge-import {
+  gap: 0.25rem;
+  background: #f1ebff;
+  color: #6d28d9;
+  border: 1px solid #ddd0fd;
+  vertical-align: middle;
+}
+.admin-dark .pt-badge-import {
+  background: rgba(139, 92, 246, 0.16);
+  color: #c4b5fd;
+  border-color: rgba(139, 92, 246, 0.35);
+}
+.pt-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+/* Toolbars with Refresh, Bulk Import and Create / Add: wrap on narrow
+   screens instead of overflowing the card. */
+.a-toolbar-right { flex-wrap: wrap; justify-content: flex-end; }

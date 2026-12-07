@@ -11,6 +11,7 @@ import { Badge, Switch } from '../../components/ui/Badge.jsx'
 import { EVENT_PHOTO, PortalImageField } from '../../components/ui/PortalImageField.jsx'
 import { useToast } from '../../components/ui/Toast.jsx'
 import { BulkImportModal } from '../../components/ui/BulkImportModal.jsx'
+import { SourceBadge } from '../../components/ui/SourceBadge.jsx'
 import { PageHeader, Tabs } from '../../components/ui/ViewRow.jsx'
 import {
   APPROVAL, dateRange, districtName, EVENT_STATUS, eventTitle, PHASE, QUOTA_LABEL, QUOTA_TYPES, stallTotals,
@@ -70,6 +71,7 @@ export default function Events() {
   const [search, setSearch] = useState('')
   const [phase, setPhase] = useState('')
   const [approval, setApproval] = useState('')
+  const [source, setSource] = useState('')
   const [district, setDistrict] = useState('')
   const [sort, setSort] = useState({ key: 'start_date', order: 'desc' })
   const [formOpen, setFormOpen] = useState(false)
@@ -83,7 +85,7 @@ export default function Events() {
   const trash = tab === 'trash'
 
   const { data, meta, loading, error, refetch } = useList('/admin/events', {
-    page, limit, search: debounced, phase, approval, district, sort: sort.key, order: sort.order, trash: trash ? 'true' : '',
+    page, limit, search: debounced, phase, approval, source, district, sort: sort.key, order: sort.order, trash: trash ? 'true' : '',
   })
 
   const set = (k, v) => {
@@ -191,7 +193,7 @@ export default function Events() {
       sortable: true,
       render: (_, r) => (
         <>
-          <span className="td-bold">{eventTitle(r)}</span>
+          <span className="pt-title-line"><span className="td-bold">{eventTitle(r)}</span><SourceBadge record={r} /></span>
           <span className="a-row-sub">
             {[r.venue_en || r.venue_mr, r.city_en || r.city_mr, isManager ? '' : r.district_name_en].filter(Boolean).join(' · ')}
           </span>
@@ -279,6 +281,11 @@ export default function Events() {
             <select className="a-select" value={approval} onChange={e => { setApproval(e.target.value); setPage(1) }} aria-label="Filter by approval">
               <option value="">Any approval</option>
               {Object.entries(APPROVAL).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </select>
+            <select className="a-select" value={source} onChange={e => { setSource(e.target.value); setPage(1) }} aria-label="Filter by source">
+              <option value="">All sources</option>
+              <option value="bulk_import">Bulk imported</option>
+              <option value="manual">Manual entry</option>
             </select>
             <select className="a-select" value={phase} onChange={e => { setPhase(e.target.value); setPage(1) }} aria-label="Filter by phase">
               <option value="">Any time</option>

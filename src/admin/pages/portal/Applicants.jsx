@@ -10,6 +10,7 @@ import { ConfirmModal, Modal } from '../../components/ui/Modal.jsx'
 import { Badge, Switch } from '../../components/ui/Badge.jsx'
 import { useToast } from '../../components/ui/Toast.jsx'
 import { BulkImportModal } from '../../components/ui/BulkImportModal.jsx'
+import { ENTRY_SOURCE_LABEL, SourceBadge } from '../../components/ui/SourceBadge.jsx'
 import { PageHeader, ViewRow } from '../../components/ui/ViewRow.jsx'
 import { fmtStamp } from '../../lib/format.js'
 import { CASTE_LABEL, dateRange, EWS_ELIGIBLE, eventTitle, QUOTA_LABEL, QUOTA_TYPES, REG_STATUS } from '../../lib/portal.js'
@@ -167,6 +168,13 @@ function Detail({ id, onClose, onChanged }) {
                 </ViewRow>
               )}
               <ViewRow label="Applied">{fmtStamp(r.created_at)}</ViewRow>
+              <ViewRow label="Source">
+                <span className="pt-title-line">
+                  {ENTRY_SOURCE_LABEL[r.entry_source] ?? 'Manual entry'}
+                  <SourceBadge record={r} />
+                  {r.import_batch && <span className="pt-mono a-text-sm">{r.import_batch}</span>}
+                </span>
+              </ViewRow>
               <ViewRow label="Last reviewed" empty={!r.reviewed_at}>{fmtStamp(r.reviewed_at)} · {r.reviewed_by_name}</ViewRow>
               <div className="a-field a-mt-1">
                 <label className="a-label" htmlFor="ap-notes">Manager notes</label>
@@ -194,6 +202,7 @@ export default function Applicants() {
   const [event, setEvent] = useState(params.get('event') || '')
   const [status, setStatus] = useState(params.get('status') || '')
   const [quota, setQuota] = useState('')
+  const [source, setSource] = useState('')
   const [district, setDistrict] = useState('')
   const [sort, setSort] = useState({ key: 'created_at', order: 'desc' })
   const [viewing, setViewing] = useState(null)
@@ -213,7 +222,7 @@ export default function Applicants() {
   const natures = formField('nature_of_business')?.options ?? []
   const phoneRequired = formField('phone') ? formField('phone').enabled !== false && formField('phone').required : true
   const { data, meta, loading, error, refetch } = useList('/admin/registrations', {
-    page, limit, search: debounced, event, status, quota, district, sort: sort.key, order: sort.order,
+    page, limit, search: debounced, event, status, quota, source, district, sort: sort.key, order: sort.order,
   })
 
   // New applications keep arriving; refresh the list every 30 seconds.
@@ -277,7 +286,7 @@ export default function Applicants() {
       sortable: true,
       render: (v, r) => (
         <>
-          <span className="td-bold">{v}</span>
+          <span className="pt-title-line"><span className="td-bold">{v}</span><SourceBadge record={r} /></span>
           <span className="a-row-sub">{r.business_name} · {r.phone}</span>
         </>
       ),
@@ -337,6 +346,12 @@ export default function Applicants() {
             <select className="a-select" value={status} onChange={e => reset(setStatus)(e.target.value)} aria-label="Filter by status">
               <option value="">All statuses</option>
               {Object.entries(REG_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </select>
+            <select className="a-select" value={source} onChange={e => reset(setSource)(e.target.value)} aria-label="Filter by source">
+              <option value="">All sources</option>
+              <option value="bulk_import">Bulk imported</option>
+              <option value="manual">Manual entry</option>
+              <option value="online">Online booking</option>
             </select>
             <select className="a-select" value={quota} onChange={e => reset(setQuota)(e.target.value)} aria-label="Filter by stall type">
               <option value="">All stall types</option>
